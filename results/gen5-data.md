@@ -602,3 +602,69 @@ result; one pod per round, settings run one after another. Also the smoke test f
 - Cost at 16 threads ≈ 18 s/game ≈ $0.0046 per game (≈$0.0033 with `max_pending` 8), so 12,800 P2-2-vs-offline games
   ≈ $60 (≈$42), plus longer matchups (Elves). One matchup only, 48 games per setting.
 - Cost ≈ $2.40 for both rounds.
+
+## P2-2 data batch (Nov 28)
+
+P2-2 (`pauper-P2-2v2-gnn/P2-2/model-e6-s60000`), priority priors 1.5, target off, 300 sims, **`max_pending` 8, 16 game
+threads** (from the throughput sweep), XMage `3b270a33`, MageZero `f49d989` (`generate.sh` `MAX_PENDING`), RTX 4090
+pods with `HOURS=12`. 31 pods, launched Nov 28 14:32-16:30 UTC; 147 of 156 matchups finished (20,492 games, 8 failed).
+
+- **P2-2 vs the offline search**, 8x8 at 200 games (`runpod/configs/gen5/<A>-vs-<B>.yml`, `/workspace/runs/gen5-p22-offline/`):
+  row deck piloted by P2-2, column deck by the offline heuristic search.
+- **P2-2 vs P2-1, second 100 games** of the 56 non-mirror pairings (`runpod/configs/h2h/`, `/workspace/runs/h2h-p22v2-vs-p21-b/`).
+- **P2-2 self-play, second 100 games** of the 36 matchups (`gen5/selfplay-*.yml`, `GAMES=100`, `/workspace/runs/gen5-p22-selfplay-b/`).
+
+### P2-2 vs the offline search
+| P2-2 ↓ / offline → | Affinity | Burn | CawGates | Elves | Faeries | Rally | Spy | Wildfire | mean |
+|---|---|---|---|---|---|---|---|---|---|
+| **Affinity** | 88 | 72 | 85 | 80 | 80 | 63 | 74 | 90 | **79.0** |
+| **Burn** | 73 | 75 | 79 | 79 | 78 | 42 | 72 | 80 | **72.2** |
+| **CawGates** | 84 | 78 | 90 | 70 | 90 | 57 | 90 | 85 | **80.3** |
+| **Elves** | 88 | 57 | 94 | 84 | 88 | 69 | 85 | 86 | **81.3** |
+| **Faeries** | 82 | 71 | 82 | 74 | 78 | 29 | 70 | – | **69.5** |
+| **Rally** | 92 | 85 | 93 | 88 | 94 | 77 | 82 | – | **87.2** |
+| **Spy** | 78 | 65 | – | 70 | 81 | 68 | 72 | – | **72.1** |
+| **Wildfire** | 80 | 65 | – | 78 | 82 | 42 | 77 | – | **70.7** |
+
+vs offline: 58 of 64 matchups, 8909/11595 = 76.8% ± 0.4
+mirrors: Affinity 88, Burn 75, CawGates 90, Elves 84, Faeries 78, Rally 77, Spy 72
+
+- P2-2 beats the offline search 76.8% over the 58 finished matchups (ver15's 8x8: 64.4%, P2-1 not measured), and wins
+  every mirror (72-90%). Rally is still the hardest opponent: P2-2 loses with Burn, Faeries and Wildfire against it.
+- Missing (12 h cap, pods grouped by offline deck, and games vs CawGates and Wildfire run 1.5-3 h per 200):
+  Spy and Wildfire vs CawGates; Faeries, Rally, Spy and Wildfire vs Wildfire.
+
+### P2-2 vs P2-1, second 100 (combined with the first 100 in brackets)
+| P2-2 ↓ / P2-1 → | Affinity | Burn | CawGates | Elves | Faeries | Rally | Spy | Wildfire | mean (non-mirror) |
+|---|---|---|---|---|---|---|---|---|---|
+| **Affinity** | · | 71 (67) | 70 (66) | 61 (65) | 75 (72) | 42 (41) | 62 (60) | 69 (75) | **63.9** |
+| **Burn** | 62 (64) | · | 76 (72) | 76 (71) | 80 (78) | 29 (30) | 67 (64) | 64 (68) | **64.0** |
+| **CawGates** | 64 (64) | 65 (64) | · | 28 (34) | 76 (78) | 27 (26) | 59 (56) | 76 (79) | **57.3** |
+| **Elves** | 67 (68) | 46 (47) | 84 (84) | · | 84 (82) | 36 (43) | 65 (62) | 67 (67) | **64.8** |
+| **Faeries** | 48 (52) | 42 (40) | 43 (44) | 34 (34) | · | 14 (16) | 36 (38) | 61 (57) | **40.0** |
+| **Rally** | 72 (74) | 79 (78) | 86 (89) | 70 (67) | 91 (86) | · | 55 (53) | 81 (84) | **75.9** |
+| **Spy** | 67 (70) | 61 (61) | 71 (70) | 55 (55) | 68 (60) | 56 (57) | · | 57 (59) | **61.7** |
+| **Wildfire** | 58 (58) | 61 (56) | 70 (66) | 51 (52) | 69 (68) | 24 (28) | 63 (68) | · | **56.9** |
+
+second 100: 3391/5600 = 60.6% ± 0.7
+both (≈200 per pairing): 6781/11200 = 60.5% ± 0.5
+
+- The second 100 reproduce the first: 60.6% against 60.5%; together 60.5% ± 0.5 over ≈11,200 games.
+
+### P2-2 self-play, second 100 (row deck's win rate; mirrors are the first seat)
+| row ↓ vs column → | Affinity | Burn | CawGates | Elves | Faeries | Rally | Spy | Wildfire |
+|---|---|---|---|---|---|---|---|---|
+| **Affinity** | 49 | 52 | 55 | 38 | 63 | 47 | 43 | 60 |
+| **Burn** | 48 | 70 | 60 | 81 | 68 | 40 | 68 | 70 |
+| **CawGates** | 45 | 40 | – | 25 | 61 | 26 | 40 | 48 |
+| **Elves** | 62 | 19 | 75 | 50 | 68 | 38 | – | 57 |
+| **Faeries** | 37 | 32 | 39 | 32 | 49 | 12 | 37 | 43 |
+| **Rally** | 53 | 60 | 74 | 62 | 88 | 55 | 54 | 76 |
+| **Spy** | 57 | 32 | 60 | – | 63 | 46 | – | 55 |
+| **Wildfire** | 40 | 30 | 52 | 43 | 57 | 24 | 45 | 58 |
+
+- Missing (`sp-6`, CawGates mirror still running at the cap): CawGates mirror, Elves vs Spy, Spy mirror.
+
+Failed games: Elves vs offline Burn 1, Spy vs offline Burn 1, CawGates vs offline Elves 2, Faeries vs offline Spy 1,
+self-play Affinity vs Spy 3. Incidents: 8 self-play pods waited ≈1-2 h for free 4090s; two pods landed on EPYC 7352
+hosts and were replaced. Cost ≈ $146 (≈164 pod-hours × $0.89; the RunPod balance also paid for other people's pods).
