@@ -663,7 +663,7 @@ both (≈200 per pairing): 6781/11200 = 60.5% ± 0.5
 | **Spy** | 57 | 32 | 60 | – | 63 | 46 | – | 55 |
 | **Wildfire** | 40 | 30 | 52 | 43 | 57 | 24 | 45 | 58 |
 
-- Missing (`sp-6`, CawGates mirror still running at the cap): CawGates mirror, Elves vs Spy, Spy mirror.
+- Missing (`sp-6`: its CawGates mirror ran ≈11 h and hit the 12 h cap unfinished, so the pod never reached the rest): CawGates mirror, Elves vs Spy, Spy mirror.
 
 Failed games: Elves vs offline Burn 1, Spy vs offline Burn 1, CawGates vs offline Elves 2, Faeries vs offline Spy 1,
 self-play Affinity vs Spy 3. Incidents: 8 self-play pods waited ≈1-2 h for free 4090s; two pods landed on EPYC 7352
