@@ -626,6 +626,43 @@ Cost ≈ $24 for the run (RTX PRO 6000 at $2.69/h from 18:30 UTC Nov 29 to DONE 
 Conclusion: the Nov 28-29 batch (+53% training states) lowers held-out value by ≈3% on every Pauper set, including
 ver15's games that no P2 model trains on.
 
+### P2-3 vs P2-2 in play (Nov 30)
+
+The same head-to-head mirrors as on Nov 25 (`runpod/configs/h2h-{Faeries,Burn}.yml`, 200 games each): player A P2-3
+(`pauper-P2-3c-gnn/P2-3/model-e5-s80000`), player B P2-2 (`model-e6-s60000`), priority priors 1.5 on both seats, target
+off, 300 sims, opponent's hand visible. The settings are those of the Nov 28-29 batch: XMage `3b270a33`, 16 threads,
+`max_pending` 8. RTX 4090s on Ryzen 9 7950X hosts (`/workspace/runs/h2h-p23c-vs-p22/`).
+
+| mirror | P2-3 vs P2-2 | (first P2-3 vs P2-2, Nov 25) | (P2-2 vs P2-1) |
+|---|---|---|---|
+| Faeries | **60.0%** (120/200) ± 3.5 | 48.5% | 57.0% |
+| Burn | 54.3% (108/199) ± 3.5 | 54.0% | 61.5% |
+| both | **57.1%** (228/399) ± 2.5 | 51.3% | 59.3% |
+
+One Burn game failed.
+
+- P2-3 beats P2-2 by ≈7 points over both mirrors (≈3 SE). The first P2-3, trained without the Nov 28-29 batch, was level
+  with P2-2. The gain is all in Faeries (+11.5 over the first P2-3, ≈2.3 SE); Burn is unchanged.
+- This is about the size of the P2-1 → P2-2 step (59.3%). It fits the held-out gains: ≈.0025 lower value on the
+  P2-2-played sets, compared with ≈.001 for the first P2-3.
+- Confound: the Nov 25 match ran on XMage `b6ca7b35` with `max_pending` 4. Both seats get the same settings, so this
+  should not favour either model, but it isn't the identical setup.
+
+Land skips in the Burn mirrors (`util/land_pass.py`, each seat's own shard; Pass top at < 3 own lands, < 4 in
+brackets; ≈900-940 decisions per seat):
+
+| model (seat) | opponent | Pass top |
+|---|---|---|
+| P2-3 | P2-2 | 12.9% (14.6%) |
+| P2-2 | P2-3 | 9.5% (10.7%) |
+| (first P2-3) | (P2-2) | 10.8% (10.8%) |
+
+The skips keep creeping up by generation, ≈5% → ≈9% → ≈13% (P2-1, P2-2, P2-3). P2-2's own rate is unchanged (9.5% vs
+9.8% against the first P2-3), so the rise is in P2-3, not in the matchup. That's about 1.5 SE over the first P2-3.
+
+Cost ≈ $3.00: two RTX 4090 pods at $0.89/h for 1.7 h. The games took 57 min. The reaper was down after a container
+restart, so the pods idled ≈40 min after DONE (≈$1.20 of the cost).
+
 ## Throughput sweep (Nov 28)
 
 P2-2 (`pauper-P2-2v2-gnn/P2-2/model-e6-s60000`, priority priors 1.5, target off, 300 sims) piloting Affinity vs the
