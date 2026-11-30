@@ -615,7 +615,7 @@ The same comparison on P2-3b's held-out games only. Every held-out game P2-3b wa
 Pick: **`pauper-P2-3c-gnn/P2-3/model-e5-s80000.pt.gz`** (lowest six-set mean; e4 end and e6 60K within .0001). Not
 tested in play.
 
-Cost ≈ $24 for the run (RTX PRO 6000 at $2.69/h from 18:30 UTC Nov 29 to the end of the tests, ≈03:30 UTC). Three failed attempts first, ≈$10.40 in all:
+Cost ≈ $24 for the run (RTX PRO 6000 at $2.69/h from 18:30 UTC Nov 29 to DONE at 03:22 UTC, 8.9 h). Three failed attempts first, ≈$10.40 in all:
 - `OMP_NUM_THREADS` came from `nproc` (224) on a host with a 23.8-CPU quota, so it trained at 10 steps/s; killed
   after the first validation (≈$5). Relaunched with 24 threads.
 - It hung while loading the shards on an RTX PRO 6000 with 188 GB: no log line after the start line in 81 min, the
