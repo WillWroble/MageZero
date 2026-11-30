@@ -576,6 +576,56 @@ Pick: **`pauper-P2-3b-gnn/P2-3/model-e6-s80000.pt.gz`** (lowest five-set mean; e
 tested in play. Cost ≈ $20 (balance $41.50 → $21.52 incl. the files pod; no RTX 4090 with enough RAM came free in ≈1 h,
 and container restarts kept killing the background launcher, so it ran on a PRO 6000).
 
+### P2-3 on the Nov 28-29 batch (Nov 29-30)
+
+Same recipe as P2-3b (warm start from P2-2 `model-e6-s60000`, leaf dropout 0.05, lr 3e-5 cosine to 1e-5 over 6 epochs,
+`--val-every 20000`, `--drop-player-names`), on `runpod/splits/P2-3.txt` (`4876404`). That is P2-3b's data plus the Nov 28-29
+batch: the second 100 games of P2-2 vs P2-2 (36 matchups) and of P2-2 vs P2-1 (56 pairings), and P2-2 vs offline
+(64 matchups × 200). 7.98M training states (P2-3b: 5.23M), 124,691 steps per epoch, 33.9 steps/s, ≈75 min per epoch on
+an RTX PRO 6000 (283 GB, 24 math threads) (`/workspace/runs/pauper-P2-3c-gnn/P2-3`).
+
+Held-out value, weighted by states (mean of the six trained Pauper sets: P2-2 vs P2-2, P2-2 vs P2-1, P2-2's Burn vs the
+offline Burn, P2-2 vs offline, P2-1 vs offline, P2-1 vs P2-1; P2-1 sets = mean of the two P2-1 sets; ver15 = mean of
+ver15 vs offline and ver15 vs ver15, val only), priority KL (mean of the six), offline vs offline and its test set
+(value / priority KL):
+
+| point | mean (6) | P2-2 vs P2-2 | P2-2 vs P2-1 | P2-2 Burn | P2-2 vs offline | P2-1 sets | ver15 | prio KL | offline vs offline | offline test |
+|---|---|---|---|---|---|---|---|---|---|---|
+| e1 20K | .0452 | .0492 | .0449 | .0558 | .0419 | .0398 | .0497 | .0482 | .0318 / .0571 | .0295 / .0435 |
+| e2 80K | .0437 | .0483 | .0432 | .0538 | .0399 | .0384 | .0497 | .0467 | .0320 / .0567 | .0305 / .0420 |
+| e4 80K | .0424 | .0454 | .0416 | .0538 | .0389 | .0374 | .0484 | .0452 | .0310 / .0558 | .0295 / .0430 |
+| **e5 80K** | **.0420** | .0456 | .0413 | .0523 | .0386 | .0370 | .0480 | .0447 | .0309 / .0551 | .0295 / .0420 |
+| e6 end | .0422 | .0450 | .0413 | .0542 | .0383 | .0371 | .0480 | .0445 | .0313 / .0549 | .0300 / .0420 |
+
+The same comparison on P2-3b's held-out games only. Every held-out game P2-3b was scored on is also in P2-3's val sets
+(holdout takes every 5th game of each shard, and P2-3's split is a superset of P2-3b's):
+
+| model | mean (5) | P2-2 vs P2-2 | P2-2 vs P2-1 | P2-2 Burn | P2-1 vs offline | P2-1 vs P2-1 | ver15 vs offline | ver15 vs ver15 | offline vs offline | offline test |
+|---|---|---|---|---|---|---|---|---|---|---|
+| P2-3b (e6 80K) | .0444 | .0480 | .0448 | .0518 | .0378 | .0394 | .0451 | .0560 | .0309 | .0290 |
+| P2-3 (e5 80K) | **.0430** | .0456 | .0429 | .0523 | .0363 | .0378 | .0430 | .0530 | .0309 | .0295 |
+
+- On P2-3b's own held-out games P2-3 is 3% better on the five-set mean (.0430 vs .0444). It's better on every Pauper set
+  except the Burn shard (one shard, ±.002). It's 4-5% better on ver15 vs offline and ver15 vs ver15, which no P2 model
+  trains on. Offline vs offline and its test set don't move.
+- It isn't just more steps. P2-3 was already ahead of P2-3b's final at e4 80K (≈454K steps vs P2-3b's 490K).
+- The curves are flat and still easing down through epoch 5. e4 end, e5 80K and e6 60K are within .0001, and the epoch-6
+  points are within .0003 of the pick.
+
+Pick: **`pauper-P2-3c-gnn/P2-3/model-e5-s80000.pt.gz`** (lowest six-set mean; e4 end and e6 60K within .0001). Not
+tested in play.
+
+Cost ≈ $24 for the run (RTX PRO 6000 at $2.69/h from 18:30 UTC Nov 29 to the end of the tests, ≈03:30 UTC). Three failed attempts first, ≈$10.40 in all:
+- `OMP_NUM_THREADS` came from `nproc` (224) on a host with a 23.8-CPU quota, so it trained at 10 steps/s; killed
+  after the first validation (≈$5). Relaunched with 24 threads.
+- It hung while loading the shards on an RTX PRO 6000 with 188 GB: no log line after the start line in 81 min, the
+  GPU at 0% and memory flat at 11 GB. Killed (≈$3.70). Cause unknown. My guess is a stalled read from the network volume.
+- A bug in my retry loop placed two pods writing to the same model directory; I killed the second after ≈35 min (≈$1.70).
+  The surviving pod's run was unaffected: both loaded the same warm-start checkpoint before training.
+
+Conclusion: the Nov 28-29 batch (+53% training states) lowers held-out value by ≈3% on every Pauper set, including
+ver15's games that no P2 model trains on.
+
 ## Throughput sweep (Nov 28)
 
 P2-2 (`pauper-P2-2v2-gnn/P2-2/model-e6-s60000`, priority priors 1.5, target off, 300 sims) piloting Affinity vs the
