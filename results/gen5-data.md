@@ -628,6 +628,8 @@ ver15's games that no P2 model trains on.
 
 ### P2-3 vs P2-2 in play (Nov 30)
 
+**Superseded by "P2-3 vs P2-2, all 8 mirrors" below.** This run used XMage `3b270a33` (with three of my changes on `policy-choice-fix`, since reverted) and `max_pending` 8, so it isn't the Nov 25 baseline setup.
+
 The same head-to-head mirrors as on Nov 25 (`runpod/configs/h2h-{Faeries,Burn}.yml`, 200 games each): player A P2-3
 (`pauper-P2-3c-gnn/P2-3/model-e5-s80000`), player B P2-2 (`model-e6-s60000`), priority priors 1.5 on both seats, target
 off, 300 sims, opponent's hand visible. The settings are those of the Nov 28-29 batch: XMage `3b270a33`, 16 threads,
@@ -662,6 +664,37 @@ The skips keep creeping up by generation, ≈5% → ≈9% → ≈13% (P2-1, P2-2
 
 Cost ≈ $3.00: two RTX 4090 pods at $0.89/h for 1.7 h. The games took 57 min. The reaper was down after a container
 restart, so the pods idled ≈40 min after DONE (≈$1.20 of the cost).
+
+### P2-3 vs P2-2, all 8 mirrors (Nov 30)
+
+The baseline setup of the Nov 25 and P2-2 vs P2-1 mirrors, unchanged: XMage `b6ca7b35`, `max_pending` 4, 16 threads,
+120 s timeout, 32 GB heap, priority priors 1.5 on both seats, target off, 300 sims, opponent's hand visible, random first
+player. Player A P2-3 (`pauper-P2-3c-gnn/P2-3/model-e5-s80000`), player B P2-2 (`model-e6-s60000`). Configs
+`runpod/configs/h2h-<deck>.yml`; CawGates and Wildfire as two 100-game halves, Elves as four 50-game quarters
+(`ccc643a`). RTX 4090 pods; 11 on Ryzen 9 7950X hosts, 2 Elves quarters on EPYC 7352 (`/workspace/runs/h2h-p23c-vs-p22-base/`).
+`policy-choice-fix` was reverted to the `b6ca7b35` tree first (`2ef7c44a`).
+
+| mirror | P2-3 vs P2-2 | failed | (P2-2 vs P2-1) | (Nov 30 run on `3b270a33`, `max_pending` 8) | (first P2-3 vs P2-2, Nov 25) |
+|---|---|---|---|---|---|
+| Wildfire | **61.5%** (123/200) ± 3.4 | 0 | 57.5% | | |
+| CawGates | 58.3% (116/199) ± 3.5 | 1 | 75.5% | | |
+| Spy | 54.8% (109/199) ± 3.5 | 1 | 62.0% | | |
+| Elves | 54.7% (104/190) ± 3.6 | 10 | not measured | | |
+| Burn | 53.0% (106/200) ± 3.5 | 0 | 61.5% | 54.3% | 54.0% |
+| Faeries | 52.5% (105/200) ± 3.5 | 0 | 57.0% | 60.0% | 48.5% |
+| Rally | 50.0% (100/200) ± 3.5 | 0 | 64.0% | | |
+| Affinity | 46.0% (92/200) ± 3.5 | 0 | 68.0% | | |
+| **all 8** | **53.8%** (855/1588) ± 1.3 | 12 | | | |
+| 7 without Elves | 53.7% (751/1398) ± 1.3 | | 63.6% | | |
+
+- P2-3 beats P2-2 by ≈4 points over the eight mirrors (≈3 SE). It wins six of eight; Rally is even and Affinity
+  slightly behind (≈1 SE). The step is less than half the P2-1 → P2-2 step on the same seven mirrors (53.7% vs 63.6%).
+- On this setup, the two-mirror Nov 30 result (57.1%) shrinks: Faeries 52.5% here vs 60.0% there, ≈1.5 SE apart, and
+  Burn agrees (53.0% vs 54.3%). Faeries alone can't separate noise from the build or `max_pending` change.
+- Elves had 10 failed games of 200 (5 on one EPYC quarter); the other mirrors 0-1.
+
+Cost ≈ $32.60: 36.6 pod-hours at $0.89/h, including the first Elves pod (16 min) that was replaced by the quarters, and
+≈3 h of pods idling after DONE because the reaper died with each container restart.
 
 ## Throughput sweep (Nov 28)
 
