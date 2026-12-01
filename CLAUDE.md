@@ -32,7 +32,10 @@ Paths are under `/workspace/runs` on the RunPod volume. Splits are in `runpod/sp
 ## Recipes
 - **Architecture** (the P2 line, `NetGraph`, 2.46M parameters):
   - widths: `d_model` 128, 4 heads, FF 256, dropout 0;
-  - two sequential bottom-up local passes (`directions` down, down), then 2 global layers over the internal nodes;
+  - two sequential **top-down** local passes (`directions: [down, down]`, ROOT -> ... -> ABILITY): each node attends
+    over its leaves and its parents, so it learns its zone and owner. Other internal edges (targets, blockers,
+    attachments) are reversed too (`pointers: down`). Not cacheable by subtree;
+  - then 2 global layers over [CLS, internal nodes];
   - policy over legal actions only (`policy_domain: legal`);
   - value read from the player tokens (`value_token: players`), scaled value encoding, MSE loss;
   - `embed_std` 0.02;
