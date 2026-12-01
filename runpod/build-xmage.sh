@@ -10,3 +10,5 @@ MAVEN_OPTS=-Xmx24g mvn -B -q -T 1C install -DskipTests -Dmaven.repo.local=/works
 mkdir -p $X && unzip -q -o Mage.MageZero/target/mage-magezero.zip -d $X
 cp -r Mage.MageZero/decks Mage.MageZero/config $X/
 ls -la $X $X/lib | head -20
+# a tarball of the build on the files pod's share, for pods without the volume (files.sh makes it for older builds)
+mkdir -p /workspace/runs/_xmage && tar czf /workspace/runs/_xmage/$MAGE_COMMIT.tar.gz -C $X lib decks config

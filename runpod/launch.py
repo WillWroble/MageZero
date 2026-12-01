@@ -58,8 +58,10 @@ apt-get update -qq && apt-get install -y -qq git >/dev/null
 export OUT=/workspace/runs/{name}; mkdir -p $OUT; rm -f $OUT/DONE
 GIT_LFS_SKIP_SMUDGE=1 git clone -q {repo} /tmp/code && cd /tmp/code && git checkout -q {commit}
 (lscpu | grep -E '^(Model name|CPU.s.:)'; free -g | grep Mem; cat /sys/fs/cgroup/memory.max; uptime) > $OUT/host.txt  # host speed varies
-{env} timeout {hours}h bash {script} > $OUT/script.log 2>&1
+export {env}
+timeout {hours}h bash {script} > $OUT/script.log 2>&1
 echo $? > $OUT/DONE
+if [ -n "$FILES_URL" ]; then python3 runpod/upload.py $OUT > /tmp/upload.log 2>&1; fi  # pods without the volume
 python3 /tmp/code/runpod/self_terminate.py > $OUT/terminate.log 2>&1
 sleep infinity
 '''
