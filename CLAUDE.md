@@ -54,11 +54,22 @@ Paths are under `/workspace/runs` on the RunPod volume. Splits are in `runpod/sp
   (CawGates and Wildfire in 100-game halves, Elves in 50-game quarters).
 
 ## Lessons so far
+How the P2 architecture was chosen, all in `results/value-perspective.md`:
+- **Top-down local passes:** two of them (down, down) give the best land judgement, and the only one that holds in lost
+  games. One top-down pass falls between; bottom-up is worst. "Both" directions is clearly worse: +.005 value and
+  a larger train / held-out gap.
+- **Player names:** a legal-only policy loss with player names memorises value by seat (held-out value .073).
+  Dropping the names fixes it (.035) and gives the best policy.
+- **Width:** d128 matches or beats d256 on held-out value, and its seeds agree in play (74-76.5%; d256 spreads 64-80%).
+- **Regularisation:** leaf dropout makes seeds agree, `embed_std` 0.02 gives the best held-out value (the embedding
+  tables barely trained at std 1), and the LR decays on a cosine schedule.
+- **Alternative encoder:** Dama's entity encoder is slightly worse on value.
+
+From the P-line runs:
 - Held-out value gains are only a weak guide to play. P2-3: about 3% lower held-out value than P2-3b, but +3.8 points in play
   over P2-2 (53.8% over 8 mirrors). P2-2 over P2-1 was +13.6. (`results/gen5-data.md`)
 - New data helps most on its own matchups and on unseen ones (ver15's games). The offline-vs-offline Faeries sets don't move.
 - Land skips creep up by generation: P2-1 ≈5%, P2-2 ≈9%, P2-3 ≈13% (Burn mirror). Keep priors on to hold them in check.
-- Names let a network memorise value by seat: train without them (`results/value-perspective.md`).
 - Generation throughput on an RTX 4090 with a Ryzen 7950X: 16 threads is best, `max_pending` 8 is about 30% faster than 4,
   and client batching settings change nothing. Community-cloud pods (Xeon 8352V hosts) cost about 1.6× more per game.
   (`results/gen5-data.md`, `results/runpod-pods.md`)
