@@ -27,7 +27,7 @@ P2-2 batch of Nov 28-29 is the main one (`results/gen5-data.md`).
 - **P2-2**: `pauper-P2-2v2-gnn/P2-2` `model-e6-s60000`.
 - **P2-3**: `pauper-P2-3c-gnn/P2-3` `model-e5-s80000`.
 
-Paths are under `/workspace/runs` on the RunPod volume. Splits are in `runpod/splits/`.
+These are run directories; splits are in `runpod/splits/`.
 
 ## Recipes
 - **Architecture** (the P2 line, `NetGraph`, 2.46M parameters):
@@ -44,14 +44,13 @@ Paths are under `/workspace/runs` on the RunPod volume. Splits are in `runpod/sp
   A warm start keeps the checkpoint's architecture; only leaf dropout and the policy domain can change.
   The full arch dict is the `arch:` line at the top of each `train.log`.
 - **Data generation** (`runpod/generate.sh`, configs in `runpod/configs/`): 300 sims, priority priors on both seats
-  at temperature 1.5 (`PRIORS=true`; `OPP_PRIORS` follows it), target priors off, opponent's hand visible, 16 game threads,
+  at temperature 1.5 (`PRIORS=true`; `OPP_PRIORS` follows it), target priors off, opponent's hand visible,
   `max_pending` 8 (4 in the head-to-head baselines), 200 games per matchup.
   Noise: `NOISE` / `NOISE_B` per seat; never on the offline search.
 - **Training** (`train.py`): warm start from the previous model, lr 3e-5 cosine to 1e-5, 6 epochs, leaf dropout 0.05,
   `--drop-player-names`, `--val-every 20000`, train blocks with `holdout 5`. Pick the checkpoint with the lowest held-out
-  value, never the last one blind. Set `OMP_NUM_THREADS` from the pod's CPU quota, not `nproc`. Give about 8M states a 250 GB host.
-- **Evaluation**: head-to-head on the 8 mirrors, 200 games each, XMage `b6ca7b35`, `max_pending` 4
-  (CawGates and Wildfire in 100-game halves, Elves in 50-game quarters).
+  value, never the last one blind.
+- **Evaluation**: head-to-head on the 8 mirrors, 200 games each, XMage `b6ca7b35`, `max_pending` 4.
 
 ## Lessons so far
 How the P2 architecture was chosen, all in `results/value-perspective.md`:
@@ -70,21 +69,8 @@ From the P-line runs:
   over P2-2 (53.8% over 8 mirrors). P2-2 over P2-1 was +13.6. (`results/gen5-data.md`)
 - New data helps most on its own matchups and on unseen ones (ver15's games). The offline-vs-offline Faeries sets don't move.
 - Land skips creep up by generation: P2-1 ≈5%, P2-2 ≈9%, P2-3 ≈13% (Burn mirror). Keep priors on to hold them in check.
-- Generation throughput on an RTX 4090 with a Ryzen 7950X: 16 threads is best, `max_pending` 8 is about 30% faster than 4,
-  and client batching settings change nothing. Community-cloud pods (Xeon 8352V hosts) cost about 1.6× more per game.
-  (`results/gen5-data.md`, `results/runpod-pods.md`)
 - Noise at eps 0.15 left the root visit spread unchanged in a first check: visits are already spread wide by prior
   temperature 1.5. A same-model comparison is in progress.
-
-## Compute
-- **RunPod**:
-  - Volume `magezero-data` (`0ksqf5sep2`, EU-RO-1) is mounted at `/workspace` on secure pods.
-  - The files pod (`mz-files`) serves `/workspace/runs` on port 8000 and takes uploads from pods without the volume
-    (`runpod/files_server.py`, `runpod/upload.py`).
-  - Use secure RTX 4090 pods, preferring the Ryzen 7950X hosts. EPYC 7352 hosts are about half as fast.
-  - Pods end themselves after writing DONE.
-  - `runpod/launch.py` uses the REST API; where that's blocked, the GraphQL API does the same.
-- **Kaggle** (`KAGGLE_API_KEY`): T4/P100 runs, 12 h cap, about 30 GPU-h a week. Compare timings only on the same GPU type.
 
 ## Code map
 - `src/magezero/model.py`: `NetGraph`, a graph network over the XMage state: local passes per node type (each pass
@@ -99,5 +85,5 @@ From the P-line runs:
 ## Write-ups
 - `results/gen5-data.md`: the Pauper P-line (P1 → P2-3): data, training, play, throughput.
 - `results/onpolicy.md`: policy-only and low-budget play.
-- `results/experiments.md`: architecture sweeps and inference speed (Kaggle).
+- `results/experiments.md`: architecture sweeps and inference speed.
 - `results/gen3-training.md`, `results/value-perspective.md`, `magezero-faeries-findings.md`: earlier Faeries work.
