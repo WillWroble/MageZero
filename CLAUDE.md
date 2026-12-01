@@ -76,8 +76,8 @@ Paths are under `/workspace/runs` on the RunPod volume. Splits are in `runpod/sp
 - **Kaggle** (`KAGGLE_API_KEY`): T4/P100 runs, 12 h cap, about 30 GPU-h a week. Compare timings only on the same GPU type.
 
 ## Code map
-- `src/magezero/model.py`: `NetGraph`, a graph network over the XMage state: bottom-up local passes per node type,
-  then a global transformer over the internal nodes. Heads: priority and target per node, choose_use and value on CLS.
+- `src/magezero/model.py`: `NetGraph`, a graph network over the XMage state: local passes per node type (each pass
+  up, down or both, by `directions`), then a global transformer over the internal nodes. Heads: priority and target per node, choose_use and value on CLS.
 - `src/magezero/dataset.py`: `H5Graphs`, `collate_graphs`, `read_split` (the `train [name] [holdout K]:` / val-section
   format of `split.txt`). `train.py` / `test.py` log to `train.log` / `test.log` in the model directory.
 - `src/magezero/server.py`: the inference server (batched, msgpack); `cache.py` is its subtree cache.
