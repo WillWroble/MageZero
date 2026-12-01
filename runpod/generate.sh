@@ -34,9 +34,9 @@ for C in $CONFIG; do
   # @PRIORS@ / @TARGET_PRIORS@ / @OPP_PRIORS@
   # $THREADS and $TIMEOUT_MS (optional) override the config's game threads and search timeout, for slower pods;
   # $GAMES and $MAX_PENDING (optional) its number of games and both seats' max_pending
-  # $NOISE (optional, true/false) both seats' Dirichlet noise
+  # $NOISE and $NOISE_B (optional, true/false) player A's and player B's Dirichlet noise (A's block is the first "enabled:")
   sed -e "s|@TAG@|$TAG|g" -e "s|@TARGET_PRIORS@|${TARGET_PRIORS:-${PRIORS:-false}}|g" -e "s|@PRIORS@|${PRIORS:-false}|g" -e "s|@OPP_PRIORS@|${OPP_PRIORS:-false}|g" ${THREADS:+-e "s|^  threads: .*|  threads: $THREADS|"} ${GAMES:+-e "s|^  games: .*|  games: $GAMES|"} ${MAX_PENDING:+-e "s|^    max_pending: .*|    max_pending: $MAX_PENDING|"} \
-    ${NOISE:+-e "s|^    enabled: .*|    enabled: $NOISE|"} \
+    ${NOISE:+-e "0,/^    enabled: .*/s//    enabled: $NOISE/"} ${NOISE_B:+-e "/^player_b:/,/^    enabled: /s/^    enabled: .*/    enabled: $NOISE_B/"} \
     ${TIMEOUT_MS:+-e "s|timeout_ms: .*|timeout_ms: $TIMEOUT_MS|"} $C > $OUT/$N.yml
   # shards are written on the container disk and copied to the volume when the run is done, so a stalled or
   # restarted volume can't leave a partial shard where a finished one should be

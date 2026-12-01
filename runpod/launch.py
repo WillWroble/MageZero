@@ -49,6 +49,7 @@ cat > /tmp/runs.txt <<'RUNS'
 RUNS
 timeout {hours}h xargs -P {concurrent} -d '\\n' -I CMD bash -c CMD < /tmp/runs.txt
 echo done > $OUT/DONE
+python3 /tmp/code/runpod/self_terminate.py > $OUT/terminate.log 2>&1
 sleep infinity
 '''
 
@@ -59,6 +60,7 @@ GIT_LFS_SKIP_SMUDGE=1 git clone -q {repo} /tmp/code && cd /tmp/code && git check
 (lscpu | grep -E '^(Model name|CPU.s.:)'; free -g | grep Mem; cat /sys/fs/cgroup/memory.max; uptime) > $OUT/host.txt  # host speed varies
 {env} timeout {hours}h bash {script} > $OUT/script.log 2>&1
 echo $? > $OUT/DONE
+python3 /tmp/code/runpod/self_terminate.py > $OUT/terminate.log 2>&1
 sleep infinity
 '''
 
