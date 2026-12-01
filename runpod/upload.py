@@ -2,23 +2,22 @@
 python3 upload.py PATH... (files or directories). 64 MB chunks, each retried; $FILES_URL and $UPLOAD_TOKEN from the
 environment. Files still being written are uploaded as they are; the last call after the run sends the final ones."""
 import os
+import subprocess
 import sys
 import time
-import urllib.request
 from urllib.parse import quote
 
 ROOT, CHUNK = os.environ.get("FILES_ROOT", "/workspace/runs"), 64 << 20  # root override for tests
 
 
-def put(rel, query, data=b""):
-    req = urllib.request.Request(f"{os.environ['FILES_URL']}/{quote(rel)}?{query}", data=data, method="PUT",
-                                 headers={"Authorization": f"Bearer {os.environ['UPLOAD_TOKEN']}"})
+def put(rel, query, data=b""):  # curl: urllib's uploads are reset by the proxy, curl's are not
+    cmd = ["curl", "-sfS", "-m", "300", "-X", "PUT", "-H", f"Authorization: Bearer {os.environ['UPLOAD_TOKEN']}",
+           "--data-binary", "@-", f"{os.environ['FILES_URL']}/{quote(rel)}?{query}"]
     for attempt in range(5):
-        try:
-            return urllib.request.urlopen(req, timeout=300).read()
-        except Exception as e:
-            print(f"retry {rel} {query}: {e}", file=sys.stderr)
-            time.sleep(10 * (attempt + 1))
+        if subprocess.run(cmd, input=data).returncode == 0:
+            return
+        print(f"retry {rel} {query}", file=sys.stderr)
+        time.sleep(10 * (attempt + 1))
     raise RuntimeError(f"upload failed: {rel}")
 
 
