@@ -7,7 +7,7 @@ apt-get install -y -qq curl unzip git-lfs >/dev/null
 if [ -n "$FILES_URL" ]; then  # no network volume (community cloud): inputs come from the files pod, outputs go back to it
   fetch() { mkdir -p $(dirname $1) && curl -sfS --retry 5 -o $1 "$FILES_URL/${1#/workspace/runs/}"; }
   fetch /workspace/runs/_xmage/$MAGE_COMMIT.tar.gz
-  mkdir -p /workspace/xmage/$MAGE_COMMIT && tar xzf /workspace/runs/_xmage/$MAGE_COMMIT.tar.gz -C /workspace/xmage/$MAGE_COMMIT
+  mkdir -p /workspace/xmage/$MAGE_COMMIT && tar xzf /workspace/runs/_xmage/$MAGE_COMMIT.tar.gz --no-same-owner -C /workspace/xmage/$MAGE_COMMIT
   if [ -n "$CKPT" ]; then fetch $MODEL/$CKPT; fi
   if [ -n "$OPP_CKPT" ]; then fetch $OPP_MODEL/$OPP_CKPT; fi
   (while sleep 300; do python3 runpod/upload.py $OUT; done) &  # the logs, to watch the run
