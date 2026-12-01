@@ -55,8 +55,8 @@ These are run directories; splits are in `runpod/splits/`.
 ## Lessons so far
 How the P2 architecture was chosen, all in `results/value-perspective.md`:
 - **Top-down local passes:** two of them (down, down) give the best land judgement, and the only one that holds in lost
-  games. One top-down pass falls between; bottom-up is worst. "Both" directions is clearly worse: +.005 value and
-  a larger train / held-out gap.
+  games. One top-down pass falls between; bottom-up is worst. "Both" directions run sequentially is level with
+  down-down and adds nothing; run in parallel it is clearly worse (+.005 value, larger train / held-out gap).
 - **Player names:** a legal-only policy loss with player names memorises value by seat (held-out value .073).
   Dropping the names fixes it (.035) and gives the best policy.
 - **Width:** d128 matches or beats d256 on held-out value, and its seeds agree in play (74-76.5%; d256 spreads 64-80%).
