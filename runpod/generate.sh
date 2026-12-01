@@ -15,7 +15,7 @@ fi
 bash runpod/build-xmage.sh  # once per mage commit
 source runpod/java.sh
 pip install -q h5py flask waitress msgpack pyyaml
-lscpu > $OUT/cpu.txt; nvidia-smi > $OUT/gpu.txt
+(lscpu; echo "nproc $(nproc)  cpu.max $(cat /sys/fs/cgroup/cpu.max 2>/dev/null)") > $OUT/cpu.txt; nvidia-smi > $OUT/gpu.txt  # quota: community pods get a share of the host
 # the model, from this pod's own clone (at the launched commit)
 git lfs install --local >/dev/null && git lfs pull --include="$MODEL/model.pt.gz"
 # $CKPT (optional): serve that checkpoint file of $MODEL (e.g. model-e4-s10000.pt.gz) instead of its model.pt.gz
