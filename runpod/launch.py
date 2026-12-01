@@ -39,7 +39,8 @@ HERE = Path(__file__).resolve().parent
 POD = '''set -x
 apt-get update -qq && apt-get install -y -qq git >/dev/null; pip install -q h5py
 OUT=/workspace/runs/{name}; mkdir -p $OUT; rm -f $OUT/DONE
-GIT_LFS_SKIP_SMUDGE=1 git clone -q {repo} /tmp/code && cd /tmp/code && git checkout -q {commit}
+for i in 1 2 3 4 5; do GIT_LFS_SKIP_SMUDGE=1 git clone -q {repo} /tmp/code && break; rm -rf /tmp/code; sleep 30; done  # GitHub drops some clones
+cd /tmp/code && git checkout -q {commit}
 nvidia-smi > $OUT/gpu.txt
 (lscpu | grep -E '^(Model name|CPU.s.:)'; echo "nproc $(nproc)  cpu.max $(cat /sys/fs/cgroup/cpu.max 2>/dev/null)"; uptime) >> $OUT/gpu.txt  # host speed varies
 {setup}
@@ -56,7 +57,8 @@ sleep infinity
 SCRIPT_POD = '''set -x
 apt-get update -qq && apt-get install -y -qq git >/dev/null
 export OUT=/workspace/runs/{name}; mkdir -p $OUT; rm -f $OUT/DONE
-GIT_LFS_SKIP_SMUDGE=1 git clone -q {repo} /tmp/code && cd /tmp/code && git checkout -q {commit}
+for i in 1 2 3 4 5; do GIT_LFS_SKIP_SMUDGE=1 git clone -q {repo} /tmp/code && break; rm -rf /tmp/code; sleep 30; done  # GitHub drops some clones
+cd /tmp/code && git checkout -q {commit}
 (lscpu | grep -E '^(Model name|CPU.s.:)'; free -g | grep Mem; cat /sys/fs/cgroup/memory.max; uptime) > $OUT/host.txt  # host speed varies
 export {env}
 timeout {hours}h bash {script} > $OUT/script.log 2>&1
