@@ -1,111 +1,78 @@
 # MageZero: notes for Claude
 
-MageZero trains deck-specific AlphaZero-style agents for Magic: The Gathering, using XMage as the game engine.
-This repo holds the Python side: dataset, model, training and the inference server. The Java side (state encoding, MCTS,
-`RemoteModelEvaluator`) is in `WillWroble/mage`.
+MageZero trains AlphaZero-style agents for Magic: The Gathering, with XMage as the game engine. This repo is where its
+architecture is analysed and tested: the Python side (dataset, model, training, inference server), the experiments,
+and their write-ups in `results/`. The Java side (state encoding, MCTS, data generation) is `WillWroble/mage`.
 
 ## How to work
-- Write clean, minimal code. Reuse existing code where it's reasonable, and follow the conventions already in the repo.
-- If a design decision is unclear, ask rather than guess.
-- The datasets are small. Prefer models that generalize over models that fit the training data hard, and judge
-  every change by its test metrics.
-- Train with `--drop-player-names` by default. The names let a network memorise value by seat, so it doesn't
-  transfer to other matchups (`results/value-perspective.md`).
-- Train with `--val-every` (every 10K steps or finer) and a held-out set broad enough to judge value on (e.g. `holdout 5`
-  on the train shards): every validated checkpoint is kept on the RunPod volume. Pick the checkpoint post hoc by
-  held-out value MSE before playing or testing a model; never use `model.pt.gz` (the last one) blind
-  (`results/gen3-training.md`, F2: ver14 was a bad final checkpoint).
-- Develop on `graph-encoder-test`. Commit and push experiments there.
-- Will runs his own experiments in parallel on his machine. Work autonomously, then report back with results.
+- Several sessions, on different hardware, work in this repo at once. Develop on `graph-encoder-test`; pull before
+  you push; never rewrite its history.
+- Write clean, minimal code. Reuse what exists, follow the repo's conventions, and ask Will when a design decision is unclear.
+- Record every experiment in `results/`: config, where it ran, metrics, cost, and a one-line conclusion.
+- Never change XMage without telling Will first, and never point a run at an XMage commit he hasn't seen.
+- Before launching a run, diff its generated config against the baseline it will be compared with (build, priors on
+  both seats, `max_pending`, noise, games). Each confound found later has cost a rerun.
+- Name data by who played it: "P2-2 vs P2-1", "P2-3 vs offline", "ver15 vs ver15". Don't use shorthand in write-ups.
+- Launching or killing paid runs needs Will's go-ahead. State the expected cost before, the actual cost after.
+
+## Pinned XMage
+`WillWroble/mage` branch `policy-choice-fix` at **`14f52e96`**: `graph-encoder` `b6ca7b35` plus a Dirichlet-noise fix
+(noise mixed into the root's priors once per search; argmax move choice; alpha 0.3; eps = config `noise.dirichlet_noise`).
+With noise off it plays like `b6ca7b35`. Runs from Nov 27-30 used `3b270a33` (policy-only fixes, since reverted); the
+P2-2 batch of Nov 28-29 is the main one (`results/gen5-data.md`).
+
+## Models
+- **ver15**: `gen4-F2-gnn/F` (end of epoch 3), Faeries only.
+- **P2-1**: `v4-dd-players-legal-noname-h5-d128-sv20-es002-ld02-cos-s1/gnn` `model-e10`.
+- **P2-2**: `pauper-P2-2v2-gnn/P2-2` `model-e6-s60000`.
+- **P2-3**: `pauper-P2-3c-gnn/P2-3` `model-e5-s80000`.
+
+Paths are under `/workspace/runs` on the RunPod volume. Splits are in `runpod/splits/`.
+
+## Recipes
+- **Data generation** (`runpod/generate.sh`, configs in `runpod/configs/`): 300 sims, priority priors on both seats
+  at temperature 1.5 (`PRIORS=true`; `OPP_PRIORS` follows it), target priors off, opponent's hand visible, 16 game threads,
+  `max_pending` 8 (4 in the head-to-head baselines), 200 games per matchup.
+  Noise: `NOISE` / `NOISE_B` per seat; never on the offline search.
+- **Training** (`train.py`): warm start from the previous model, lr 3e-5 cosine to 1e-5, 6 epochs, leaf dropout 0.05,
+  `--drop-player-names`, `--val-every 20000`, train blocks with `holdout 5`. Pick the checkpoint with the lowest held-out
+  value, never the last one blind. Set `OMP_NUM_THREADS` from the pod's CPU quota, not `nproc`. Give about 8M states a 250 GB host.
+- **Evaluation**: head-to-head on the 8 mirrors, 200 games each, XMage `b6ca7b35`, `max_pending` 4
+  (CawGates and Wildfire in 100-game halves, Elves in 50-game quarters).
+
+## Lessons so far
+- Held-out value gains are only a weak guide to play. P2-3: about 3% lower held-out value than P2-3b, but +3.8 points in play
+  over P2-2 (53.8% over 8 mirrors). P2-2 over P2-1 was +13.6. (`results/gen5-data.md`)
+- New data helps most on its own matchups and on unseen ones (ver15's games). The offline-vs-offline Faeries sets don't move.
+- Land skips creep up by generation: P2-1 ≈5%, P2-2 ≈9%, P2-3 ≈13% (Burn mirror). Keep priors on to hold them in check.
+- Names let a network memorise value by seat: train without them (`results/value-perspective.md`).
+- Generation throughput on an RTX 4090 with a Ryzen 7950X: 16 threads is best, `max_pending` 8 is about 30% faster than 4,
+  and client batching settings change nothing. Community-cloud pods (Xeon 8352V hosts) cost about 1.6× more per game.
+  (`results/gen5-data.md`, `results/runpod-pods.md`)
+- Noise at eps 0.15 left the root visit spread unchanged in a first check: visits are already spread wide by prior
+  temperature 1.5. A same-model comparison is in progress.
 
 ## Compute
-- Cloud sessions have no GPU. GPU work runs on **Kaggle** through its API (`KAGGLE_API_KEY`).
-  Runs have no live logs, and each one is capped at 12 h.
-- You may use Will's whole weekly Kaggle GPU quota (about 30 h). Plan runs so each one answers a specific question.
-- Kaggle GPUs (T4/P100) are not Will's RTX 4070 (12 GB). Compare timings against each other on the same GPU,
-  never against Will's absolute numbers.
-- Record every experiment in `results/`: its config, the Kaggle run, metrics, and a one-line conclusion.
+- **RunPod**:
+  - Volume `magezero-data` (`0ksqf5sep2`, EU-RO-1) is mounted at `/workspace` on secure pods.
+  - The files pod (`mz-files`) serves `/workspace/runs` on port 8000 and takes uploads from pods without the volume
+    (`runpod/files_server.py`, `runpod/upload.py`).
+  - Use secure RTX 4090 pods, preferring the Ryzen 7950X hosts. EPYC 7352 hosts are about half as fast.
+  - Pods end themselves after writing DONE.
+  - `runpod/launch.py` uses the REST API; where that's blocked, the GraphQL API does the same.
+- **Kaggle** (`KAGGLE_API_KEY`): T4/P100 runs, 12 h cap, about 30 GPU-h a week. Compare timings only on the same GPU type.
 
 ## Code map
-- `src/magezero/model.py`: `NetGraph`. d=256, 4 heads, FF 512, no dropout (chosen from the sweep in `results/experiments.md`). Two bottom-up local passes, each one a `LocalLayer`
-  per node type, run in order ABILITY -> CARD -> PERMANENT -> STACK_OBJECT -> ZONE -> PLAYER -> ROOT. Then a
-  2-layer global TransformerEncoder over [CLS, internal nodes], padded to the batch's largest state.
-  Heads: per-node priority and target, CLS choose_use and value.
-- `src/magezero/dataset.py`: `H5Graphs` and `collate_graphs`. `train.py` / `test.py`: training and evaluation.
-  `train.py --model DIR`, `test.py --model DIR`: the data comes from `DIR/split.txt` (`dataset.read_split`: `train [name] [holdout K]:`
-  sections and named val sections `name [holdout K]:` of path regexes from the repo root; every val set is reported
-  per shard and as a whole). Each appends its output to
-  `train.log` / `test.log` in the model directory. `--hide-opponent-hand` is saved in the checkpoint and
-  `test.py` applies it.
-- `src/magezero/server.py`: Flask on waitress, with one worker thread that batches queued requests (msgpack).
-- `src/magezero/cache.py`: `NodeCache`, the server's persistent cache of local-layer outputs keyed by XMage's
-  subtree hashes (`node_hash` in requests). Results: `results/experiments.md`.
-- The flat embedding-bag (EB) model from v0.1 is not on this branch; flat-only code was removed in `42afeab`.
+- `src/magezero/model.py`: `NetGraph`, a graph network over the XMage state: bottom-up local passes per node type,
+  then a global transformer over the internal nodes. Heads: priority and target per node, choose_use and value on CLS.
+- `src/magezero/dataset.py`: `H5Graphs`, `collate_graphs`, `read_split` (the `train [name] [holdout K]:` / val-section
+  format of `split.txt`). `train.py` / `test.py` log to `train.log` / `test.log` in the model directory.
+- `src/magezero/server.py`: the inference server (batched, msgpack); `cache.py` is its subtree cache.
+- `src/magezero/util/`: data probes such as `land_pass.py`.
+- Data: `experiment_data/{deck}/ver{N}/{training,testing}` (Git LFS); the versions are described in `magezero-faeries-findings.md`.
 
-## Data
-Layout: `data/{deck}/ver{N}/training/*.h5` and `data/{deck}/ver{N}/testing/*.h5`.
-
-**UWTempo** (vs the Standard16 pool)
-- `ver30`: v0.1 era, before the GNN, flat embedding bag. 100 games per shard. Useful for a rough EB vs GNN comparison.
-- `ver31`: v0.2 era, the first GNN. 100 games per shard. Four matchups are corrupted; they were kept in case games
-  can be salvaged from their shards. There is no separate test set. The only MonoW matchup was used as the test set,
-  which makes it an out-of-distribution opponent.
-
-**Pauper-Faeries** (vs the Pauper pool)
-- `ver1`-`ver3`: v0.2 GNN era. 100 games per shard. There is no in-distribution test set; the mirror was the holdout.
-  The three versions are permutations of the same data:
-  - `ver1`: PlayerA perspectives only.
-  - `ver2`: PlayerA, plus UWTempo games.
-  - `ver3`: PlayerA and PlayerB perspectives together.
-- `ver4`: v0.3 era. 100-400 games per shard. Differences from v0.2:
-  - Creatures already decided in factorized combat carry a "passed" flag.
-  - Only playable activated abilities are encoded, instead of every activated ability of every card in a zone.
-  - Many engine changes that may have changed behavior.
-  - Sim budget 300 instead of 1000, with a 60 s timeout.
-  - It has a real test set: 100-game mirror shards, separate from the 400-game mirror shard in training.
-
-Results of earlier experiments on this data: `magezero-faeries-findings.md`. Read it before starting. More data will
-be added over time. As data is added from later generations, probe the h5s directly to see how the agent's play evolves over time.  
-
-## Current goals
-1. **Architecture sweeps.** Embedding width, number of layers, heads, FF size. Keep the dataset size in mind.
-2. **Inference speed.** The GNN takes about 50 ms per evaluation, mostly from the sequential message passing.
-   - Ablation: ignore all edge data and treat each state as a bag of tokens. Does accuracy collapse?
-   - Try 1 bottom-up pass, and multiple passes run in parallel instead of in sequence.
-3. **EB v0.1 vs GNN v0.2 vs GNN v0.3.** The comparison has heavy confounds and mixed data, but there should be
-   enough to make ballpark observations about each architecture's strengths and weaknesses.
-
-## Inference throughput (read from the code, not measured)
-The goal is for GNN evaluation to keep up with the game generator: 16 game threads at 300 sims/s each,
-4,800 sims/s in total.
-
-What currently caps a batch:
-| setting | where | value | effect |
-|---|---|---|---|
-| waitress threads | `server.py` `init` | `threads=6` | each `/evaluate` call holds a thread until its batch is done, so at most 6 requests are ever queued |
-| client states per call | `RemoteModelEvaluator.java` | `maxBatchSize = 4` | combined with the above: at most about 24 states per forward pass |
-| client concurrent calls | `RemoteModelEvaluator.java` | `MAX_CONCURRENT_CALLS = 16` | doesn't help past the 6 server threads |
-| server batch cap | `server.py` | `MAX_BATCH = 64` requests | unreachable with 6 threads |
-| pending evals per tree | `Mage.MageZero/config/config.yml` | `max_pending: 4` | evaluations in flight per game |
-
-Other costs:
-- `NetGraph.forward` forces about 8 GPU syncs: `nonzero()` and `len()` per stage, plus `int(counts.max())`. The 14 local
-  layers each launch many small kernels, so small batches are probably bound by launch overhead.
-  CUDA graphs or `torch.compile` are candidates once batches are larger.
-- The server runs `collate_graphs` on the CPU in the worker thread, so the GPU sits idle meanwhile.
-- The server splits states in a Python loop (`request_states`) and calls `.tolist()` for every state on the way out.
-- The server prints three lines per request and one per batch.
-
-Estimates from reading the model:
-- About 15-20 MB of activations per state at about 1,500 nodes (300 internal) with fp16 autocast, so roughly 600
-  states fit in one batch.
-- About 0.8 ms of GPU time per state.
-- If the 50 ms is mostly fixed overhead, throughput levels off at around 64-128 states per batch.
-
-First measurement: time one forward pass at batch sizes 1, 8, 32, 128 and 512, replicating a real state, and record
-ms and peak memory (run each size twice and keep the second). A flat curve means batching is the lever; a linear
-curve means compute per state is.
-
-Open questions:
-- Where does the 50 ms go: HTTP and msgpack, Python, or the forward pass?
-- Once batches are large, is it worth sorting states by size to cut padding in the global layers?
+## Write-ups
+- `results/gen5-data.md`: the Pauper P-line (P1 → P2-3): data, training, play, throughput.
+- `results/onpolicy.md`: policy-only and low-budget play.
+- `results/experiments.md`: architecture sweeps and inference speed (Kaggle).
+- `results/gen3-training.md`, `results/value-perspective.md`, `magezero-faeries-findings.md`: earlier Faeries work.
