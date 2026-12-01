@@ -15,13 +15,15 @@ fi
 bash runpod/build-xmage.sh  # once per mage commit
 source runpod/java.sh
 pip install -q h5py flask waitress msgpack pyyaml
-(lscpu; echo "nproc $(nproc)  cpu.max $(cat /sys/fs/cgroup/cpu.max 2>/dev/null)") > $OUT/cpu.txt  # community pods get a share of the host
+(lscpu; echo "nproc $(nproc)  cpu.max $(cat /sys/fs/cgroup/cpu.max 2>/dev/null)  cfs_quota_us $(cat /sys/fs/cgroup/cpu/cpu.cfs_quota_us 2>/dev/null)") > $OUT/cpu.txt  # community pods get a share of the host
 nvidia-smi > $OUT/gpu.txt
-# THREADS=auto: one game thread per core of the pod's CPU quota, else per CPU
+# THREADS=auto: one game thread per core of the pod's CPU quota (cgroup v2, else v1), else per CPU
 if [ "$THREADS" = auto ]; then
-  { read q p < /sys/fs/cgroup/cpu.max; } 2>/dev/null || q=max
-  THREADS=$([ "$q" = max ] && nproc || echo $(( q / p )))
+  { read q p < /sys/fs/cgroup/cpu.max; } 2>/dev/null \
+    || { q=$(cat /sys/fs/cgroup/cpu/cpu.cfs_quota_us) && p=$(cat /sys/fs/cgroup/cpu/cpu.cfs_period_us); } 2>/dev/null || q=max
+  THREADS=$([ "$q" = max ] || [ "$q" = -1 ] && nproc || echo $(( q / p )))
 fi
+echo "game threads ${THREADS:-config}" >> $OUT/cpu.txt
 # the model, from this pod's own clone (at the launched commit)
 git lfs install --local >/dev/null && git lfs pull --include="$MODEL/model.pt.gz"
 # $CKPT (optional): serve that checkpoint file of $MODEL (e.g. model-e4-s10000.pt.gz) instead of its model.pt.gz
