@@ -14,11 +14,15 @@ player_a:
     binary: false
     opponent: false
     prior_temperature: 1.5
+    prior_bonus: 0.0  # no flat bonus on non-mana, non-pass actions
 
-  noise:
-    enabled: false
-    dirichlet_noise: 0.15 #does nothing
-    selection_temperature: 2 #does nothing
+  noise:  # Dirichlet noise on the root's priors, once per search; dirichlet_eps 0 = none
+    dirichlet_eps: 0.0
+    dirichlet_alpha: 0.3
+
+  selection:  # move choice: the most-visited move, or (sample) one drawn with probability proportional to visits^(1/temperature)
+    sample: false
+    temperature: 1.0
 
   mcts:
     search_budget: 300
@@ -49,11 +53,15 @@ player_b:
     binary: false
     opponent: false
     prior_temperature: 1.5
+    prior_bonus: 0.0  # no flat bonus on non-mana, non-pass actions
 
-  noise:
-    enabled: false
-    dirichlet_noise: 0.15 #does nothing
-    selection_temperature: 2 #does nothing
+  noise:  # Dirichlet noise on the root's priors, once per search; dirichlet_eps 0 = none
+    dirichlet_eps: 0.0
+    dirichlet_alpha: 0.3
+
+  selection:  # move choice: the most-visited move, or (sample) one drawn with probability proportional to visits^(1/temperature)
+    sample: false
+    temperature: 1.0
 
   mcts:
     search_budget: 300
