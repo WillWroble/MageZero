@@ -30,6 +30,16 @@ P2-2 batch of Nov 28-29 is the main one (`results/gen5-data.md`).
 Paths are under `/workspace/runs` on the RunPod volume. Splits are in `runpod/splits/`.
 
 ## Recipes
+- **Architecture** (the P2 line, `NetGraph`, 2.46M parameters):
+  - widths: `d_model` 128, 4 heads, FF 256, dropout 0;
+  - two sequential bottom-up local passes (`directions` down, down), then 2 global layers over the internal nodes;
+  - policy over legal actions only (`policy_domain: legal`);
+  - value read from the player tokens (`value_token: players`), scaled value encoding, MSE loss;
+  - `embed_std` 0.02;
+  - leaf dropout 0.05 (P2-1 had 0.2).
+
+  A warm start keeps the checkpoint's architecture; only leaf dropout and the policy domain can change.
+  The full arch dict is the `arch:` line at the top of each `train.log`.
 - **Data generation** (`runpod/generate.sh`, configs in `runpod/configs/`): 300 sims, priority priors on both seats
   at temperature 1.5 (`PRIORS=true`; `OPP_PRIORS` follows it), target priors off, opponent's hand visible, 16 game threads,
   `max_pending` 8 (4 in the head-to-head baselines), 200 games per matchup.
