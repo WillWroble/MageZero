@@ -16,10 +16,11 @@ and their write-ups in `results/`. The Java side (state encoding, MCTS, data gen
 - Launching or killing paid runs needs Will's go-ahead. State the expected cost before, the actual cost after.
 
 ## Pinned XMage
-`WillWroble/mage` branch `policy-choice-fix` at **`14f52e96`**: `graph-encoder` `b6ca7b35` plus a Dirichlet-noise fix
-(noise mixed into the root's priors once per search; argmax move choice; alpha 0.3; eps = config `noise.dirichlet_noise`).
-With noise off it plays like `b6ca7b35`. Runs from Nov 27-30 used `3b270a33` (policy-only fixes, since reverted); the
-P2-2 batch of Nov 28-29 is the main one (`results/gen5-data.md`).
+`WillWroble/mage` branch `policy-choice-fix` at **`8557c141`** (code identical to `60e338ae`): `graph-encoder` `b6ca7b35`
+plus Dirichlet noise mixed into the root's priors once per search (config `noise.dirichlet_eps`, `noise.dirichlet_alpha`;
+eps 0 = none) and an independent move-choice lever (`selection.sample`, `selection.temperature`; off = most-visited
+move). With both off it plays like `b6ca7b35`. Older configs (`noise.enabled` / `dirichlet_noise`) are rejected.
+Earlier runs: `14f52e96` (Nov 30-Dec 1) and `3b270a33` (Nov 27-30, incl. the P2-2 batch; policy-only fixes, since reverted).
 
 ## Models
 - **ver15**: `gen4-F2-gnn/F` (end of epoch 3), Faeries only.
@@ -45,8 +46,9 @@ These are run directories; splits are in `runpod/splits/`.
   The full arch dict is the `arch:` line at the top of each `train.log`.
 - **Data generation** (`runpod/generate.sh`, configs in `runpod/configs/`): 300 sims, priority priors on both seats
   at temperature 1.5 (`PRIORS=true`; `OPP_PRIORS` follows it), target priors off, opponent's hand visible,
-  `max_pending` 8 (4 in the head-to-head baselines), 200 games per matchup.
-  Noise: `NOISE` / `NOISE_B` per seat; never on the offline search.
+  `max_pending` 8 (4 in the head-to-head baselines), 200 games per matchup, `prior_bonus: 0.0` (set in every config).
+  `generate.sh` overrides: `NOISE` / `NOISE_B` (each seat's eps; never on the offline search), `PIMC`, `SEE_HAND`,
+  `SAMPLE` / `TEMP` (both seats).
 - **Training** (`train.py`): warm start from the previous model, lr 3e-5 cosine to 1e-5, 6 epochs, leaf dropout 0.05,
   `--drop-player-names`, `--val-every 20000`, train blocks with `holdout 5`. Pick the checkpoint with the lowest held-out
   value, never the last one blind.
@@ -69,8 +71,8 @@ From the P-line runs:
   over P2-2 (53.8% over 8 mirrors). P2-2 over P2-1 was +13.6. (`results/gen5-data.md`)
 - New data helps most on its own matchups and on unseen ones (ver15's games). The offline-vs-offline Faeries sets don't move.
 - Land skips creep up by generation: P2-1 ≈5%, P2-2 ≈9%, P2-3 ≈13% (Burn mirror). Keep priors on to hold them in check.
-- Noise at eps 0.15 left the root visit spread unchanged in a first check: visits are already spread wide by prior
-  temperature 1.5. A same-model comparison is in progress.
+- Dirichlet noise at eps 0.15 is applied but barely moves the stored targets (≈1 point of priority top-1): the
+  300-visit budget counts the visits a reused root brings along, and the search was already flat. (`results/gen5-data.md`)
 
 ## Code map
 - `src/magezero/model.py`: `NetGraph`, a graph network over the XMage state: local passes per node type (each pass
