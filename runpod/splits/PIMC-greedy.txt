@@ -1,0 +1,14 @@
+# PIMC-greedy: P2 architecture from scratch on the PIMC games of P2-3 vs P2-2 with most-visited move
+# (Dec 1-2; 8x8, 100 games
+# per matchup, both seats; priors 1.5 on both seats, PIMC on, opponent's hand hidden; the CawGates and Wildfire mirrors
+# are the -h1/-h2 halves). Every 5th game of both PIMC arms is held out, so PIMC-greedy and PIMC-sampling are judged on
+# the same games; pick the checkpoint on their state-weighted value. Trained and tested with the opponent's hand hidden.
+# Paths from /workspace: the repo checkout (repo/) and runs on the volume (runs/). Blocks without 'train' are val sets.
+train greedy holdout 5:
+runs/h2h-p23-vs-p22-pimc/Player[AB]/.*
+sampling holdout 5:
+runs/h2h-p23-vs-p22-pimc-sample/Player[AB]/.*
+pauper-offline holdout 5:
+runs/gen5-offline/Player[AB]/.*
+pauper-selfplay holdout 5:
+runs/gen5-selfplay/Player[AB]/.*
