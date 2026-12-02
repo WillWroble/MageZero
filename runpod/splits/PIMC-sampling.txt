@@ -1,9 +1,9 @@
 # PIMC-sampling: P2 architecture from scratch on the PIMC games of P2-3 vs P2-2 with moves sampled at temperature 1.5
-# (Dec 1-2; 8x8, 100 games
-# per matchup, both seats; priors 1.5 on both seats, PIMC on, opponent's hand hidden; the CawGates and Wildfire mirrors
-# are the -h1/-h2 halves). Every 5th game of both PIMC arms is held out, so PIMC-greedy and PIMC-sampling are judged on
-# the same games; pick the checkpoint on their state-weighted value. Trained and tested with the opponent's hand hidden.
-# Paths from /workspace: the repo checkout (repo/) and runs on the volume (runs/). Blocks without 'train' are val sets.
+# (Dec 1-2; 8x8, 100 games per matchup, both seats; priors 1.5 on both seats, PIMC on, opponent's hand hidden; the
+# CawGates and Wildfire mirrors are the -h1/-h2 halves). Every 5th game of both PIMC arms is held out, so PIMC-greedy
+# and PIMC-sampling are judged on the same games; pick the checkpoint on their state-weighted value. Trained and
+# tested with the opponent's hand hidden. Paths from /workspace: the repo checkout (repo/) and runs on the volume
+# (runs/). Blocks without 'train' are val sets.
 train sampling holdout 5:
 runs/h2h-p23-vs-p22-pimc-sample/Player[AB]/.*
 greedy holdout 5:
