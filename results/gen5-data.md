@@ -696,6 +696,57 @@ player. Player A P2-3 (`pauper-P2-3c-gnn/P2-3/model-e5-s80000`), player B P2-2 (
 Cost ≈ $32.60: 36.6 pod-hours at $0.89/h, including the first Elves pod (16 min) that was replaced by the quarters, and
 ≈3 h of pods idling after DONE because the reaper died with each container restart.
 
+### Dirichlet noise test (Nov 30-Dec 2)
+
+XMage `14f52e96` on `policy-choice-fix`: `b6ca7b35` plus a noise fix. Before the fix, noise reached only fresh roots,
+and only when their network result arrived after the search began. After it, noise is mixed into the root's priors
+once per search, ε = config `dirichlet_noise` (0.15), α 0.3, and the move is the most-visited child. Since then, the
+wiring is `noise.dirichlet_eps` / `noise.dirichlet_alpha` and a separate `selection.sample` / `selection.temperature`
+(XMage `60e338ae`). All runs: P2-3 (`pauper-P2-3c-gnn/P2-3/model-e5-s80000`), 300 sims, priority priors 1.5,
+prior bonus 0.1 (the default then), `max_pending` 8, 16 threads.
+
+**P2-3 vs offline, 8 mirrors × 200, noise on P2-3's seat only vs no noise** (`gen5-p23c-noise-test`,
+`gen5-p23c-nonoise`):
+
+| mirror | no noise | noise |
+|---|---|---|
+| Affinity | 86.5% | lost (12 h cap on a slow host) |
+| Burn | 74.5% | 79.0% |
+| CawGates | 93.0% | 90.0% |
+| Elves | 88.0% | 90.0% |
+| Faeries | 71.0% | 75.5% |
+| Rally | 74.0% | 69.5% |
+| Spy | 76.5% | 73.9% (1 failed) |
+| Wildfire | 92.0% | 89.0% |
+| 7 mirrors without Affinity | 81.3% | 81.0% |
+
+Root visit spread on P2-3's seat (Burn / Faeries / Rally shards) is the same in both arms: entropy .776 / .682 / .714 without
+noise and .776 / .679 / .725 with it; top option's share .647 / .645 / .666 and .647 / .646 / .663.
+`test.py` with P2-3 on the same shards does show the noise: priority KL .052 vs .049 and top-1 .870 vs .880 (all three
+decks the same way), target top-1 ≈1-2 points lower, and choose_use loss .255 vs .070 (two options, no network prior there).
+
+- Noise was applied, but its effect on the stored priority targets is tiny, about 1 point of top-1. Two reasons:
+  - Tree reuse: the budget is 300 root visits in total, and reused roots often arrive with half or more of them
+    already made before the noise (median starting root visits 172-197 in the noise and Faeries logs). A root that
+    arrives with 300 gets no new simulations at all.
+  - The search is already flat: prior temperature 1.5 plus the 0.1 prior bonus give every option ≥ ≈12% of the visits.
+- P2-3 vs offline (no noise, 81.9% over 8 mirrors) is level with P2-2 vs offline from the Nov 28-29 batch (81.0%).
+
+**P2-3 vs P2-3, 36 matchups, 100 games each, noise on both seats vs none** (`gen5-p23-selfplay-noise` / `-nonoise`;
+`OPP_PRIORS=true`; XMage `14f52e96`, prior bonus 0.1): no noise 36 matchups, 3,581 games, 19 failed; noise 33 matchups,
+3,277 games, 23 failed. The noise arm is missing CawGates vs Faeries, the Faeries mirror and the Wildfire mirror:
+`p23sp-n-8` ran on a slow EPYC-Rome host and hit the 12 h cap. Not analysed: given the tiny effect above, these games
+won't separate noise from no noise. They are kept as data.
+
+Also found while setting this up: in the P2-2 batch (Nov 28-29), P2-2's second 100 self-play games ran with priority
+priors off on player B (`OPP_PRIORS` defaulted to false). `OPP_PRIORS` now defaults to `PRIORS`.
+
+Cost ≈ $108:
+- noise mirrors ≈ $23 (26 pod-h, including a pod whose clone failed and Affinity's 12 h);
+- noiseless mirrors ≈ $12;
+- the self-play arms ≈ $71 (79 pod-h);
+- community-cloud and CPU probes ≈ $1.5.
+
 ## Throughput sweep (Nov 28)
 
 P2-2 (`pauper-P2-2v2-gnn/P2-2/model-e6-s60000`, priority priors 1.5, target off, 300 sims) piloting Affinity vs the
