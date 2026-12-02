@@ -51,8 +51,12 @@ for C in $CONFIG; do
   # $THREADS and $TIMEOUT_MS (optional) override the config's game threads and search timeout, for slower pods;
   # $GAMES and $MAX_PENDING (optional) its number of games and both seats' max_pending
   # $NOISE and $NOISE_B (optional) player A's and player B's Dirichlet noise eps, e.g. 0.15 (A's is the first dirichlet_eps)
+  # $PIMC, $SEE_HAND, $SAMPLE and $TEMP (optional) set both seats' mcts.pimc, hiddenInfo.see_opponent_hand,
+  # selection.sample and selection.temperature (sampling is on for both seats or neither)
   sed -e "s|@TAG@|$TAG|g" -e "s|@TARGET_PRIORS@|${TARGET_PRIORS:-${PRIORS:-false}}|g" -e "s|@PRIORS@|${PRIORS:-false}|g" -e "s|@OPP_PRIORS@|${OPP_PRIORS:-${PRIORS:-false}}|g" ${THREADS:+-e "s|^  threads: .*|  threads: $THREADS|"} ${GAMES:+-e "s|^  games: .*|  games: $GAMES|"} ${MAX_PENDING:+-e "s|^    max_pending: .*|    max_pending: $MAX_PENDING|"} \
     ${NOISE:+-e "0,/^    dirichlet_eps: .*/s//    dirichlet_eps: $NOISE/"} ${NOISE_B:+-e "/^player_b:/,/^    dirichlet_eps: /s/^    dirichlet_eps: .*/    dirichlet_eps: $NOISE_B/"} \
+    ${PIMC:+-e "s|^    pimc: .*|    pimc: $PIMC|"} ${SEE_HAND:+-e "s|^    see_opponent_hand: .*|    see_opponent_hand: $SEE_HAND|"} \
+    ${SAMPLE:+-e "s|^    sample: .*|    sample: $SAMPLE|"} ${TEMP:+-e "s|^    temperature: .*|    temperature: $TEMP|"} \
     ${TIMEOUT_MS:+-e "s|timeout_ms: .*|timeout_ms: $TIMEOUT_MS|"} $C > $OUT/$N.yml
   # shards are written on the container disk and copied to the volume when the run is done, so a stalled or
   # restarted volume can't leave a partial shard where a finished one should be
