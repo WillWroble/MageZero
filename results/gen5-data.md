@@ -816,26 +816,63 @@ Held-out value at the picked epoch (lowest state-weighted value over both arms' 
 - The greedy-trained model predicts the sampling arm's games almost as well as the sampling-trained one does, and
   generalises better to the older Pauper sets (with the hand hidden there too).
 
-### PIMC-greedy and PIMC-sampling in play (Dec 2)
+### PIMC-greedy and PIMC-sampling in play (Dec 2-3)
 
-Most-visited move on every seat, same settings as above, 200 games each, Burn and Faeries mirrors. Head-to-head:
-PIMC-greedy is player A (`h2h-pimc-greedy-vs-sampling`); vs offline: the offline search also runs PIMC with the hand
-hidden (`gen5-pimc-greedy-offline`, `gen5-pimc-sampling-offline`).
+Most-visited move on every seat, 200 games each, Burn and Faeries mirrors; the network seats run PIMC with the hand
+hidden, priors 1.5, `prior_bonus` 0, no noise, XMage `8557c141`, `max_pending` 8.
 
-| mirror | PIMC-greedy vs PIMC-sampling | PIMC-greedy vs offline | PIMC-sampling vs offline |
+**vs the offline search at perfect information** (no PIMC, hand visible: the usual offline opponent;
+`gen5-pimc-greedy-offline-pi`, `gen5-pimc-sampling-offline-pi`), and **head-to-head** (PIMC and hand hidden on both
+seats; PIMC-greedy vs PIMC-sampling in `h2h-pimc-greedy-vs-sampling`, PIMC-sampling vs P2-3 in
+`h2h-pimc-sampling-vs-p23`; the first-named model is player A):
+
+| mirror | PIMC-greedy vs offline | PIMC-sampling vs offline | PIMC-greedy vs PIMC-sampling | PIMC-sampling vs P2-3 |
+|---|---|---|---|---|
+| Burn | 75.5% ± 3.0 | 56.5% ± 3.5 | 60.5% ± 3.5 | 41.5% ± 3.5 |
+| Faeries | 48.0% ± 3.5 | 53.5% ± 3.5 | 50.0% ± 3.5 | 41.5% ± 3.5 |
+| both | 61.8% ± 2.4 | 55.0% ± 2.5 | 55.3% ± 2.5 | 41.5% ± 2.5 |
+
+No failed games. For reference, P2-3 vs offline with full information on both sides and no PIMC (Nov 30, XMage
+`14f52e96`, prior bonus 0.1): Burn 74.5%, Faeries 71.0%.
+
+- With its hand hidden against a full-information offline search, PIMC-greedy matches P2-3's full-information Burn
+  result (75.5% vs 74.5%) but falls to 48% on Faeries (−23), the deck where hidden information hurt most in gen1
+  (`generations.md`). PIMC-sampling is weaker on Burn (56.5%) and about even on Faeries.
+- P2-3, never trained on PIMC games, beats PIMC-sampling 58.5% when both play PIMC with the hand hidden.
+- Not run: PIMC-greedy vs P2-3, and P2-3 with PIMC and its hand hidden vs the full-information offline search, the
+  baseline that would show what PIMC training is worth.
+
+Discarded first run (Dec 2, `gen5-pimc-greedy-offline`, `gen5-pimc-sampling-offline`): `generate.sh` applied
+`PIMC=true SEE_HAND=false` to the offline seat as well, so the offline search also ran PIMC with the hand hidden.
+PIMC-greedy won 73.0% (Burn) / 63.0% (Faeries), PIMC-sampling 75.5% / 69.5%. `generate.sh` now leaves an offline seat
+at perfect information (`c0e7704`).
+
+Land skips in the Burn mirrors (`util/land_pass.py`, each seat's own shard; Pass top at < 3 own lands, < 4 in
+brackets):
+
+| model (seat) | opponent | Pass top | decisions |
 |---|---|---|---|
-| Burn | 60.5% ± 3.5 | 73.0% ± 3.1 | 75.5% ± 3.0 |
-| Faeries | 50.0% ± 3.5 | 63.0% ± 3.4 | 69.5% ± 3.3 |
-| both | 55.3% ± 2.5 | 68.0% ± 2.3 | 72.5% ± 2.2 |
+| P2-3 | P2-2, PIMC 8x8, most-visited | 5.2% (7.4%) | 442 |
+| P2-2 | P2-3, PIMC 8x8, most-visited | 3.3% (3.9%) | 427 |
+| P2-3 | P2-2, PIMC 8x8, sampling | 3.6% (4.2%) | 731 |
+| P2-2 | P2-3, PIMC 8x8, sampling | 4.7% (5.5%) | 737 |
+| PIMC-greedy | PIMC-sampling | 3.9% (6.5%) | 764 |
+| PIMC-sampling | PIMC-greedy | 14.2% (20.6%) | 963 |
+| PIMC-greedy | offline (perfect info) | 2.3% (4.8%) | 784 |
+| PIMC-sampling | offline (perfect info) | 8.6% (13.2%) | 948 |
+| PIMC-sampling | P2-3 | 13.7% (19.8%) | 1015 |
+| P2-3 | PIMC-sampling | 6.4% (7.1%) | 952 |
+| offline (perfect info) | PIMC-greedy / PIMC-sampling | 14.8% / 11.4% | ≈980 |
 
-No failed games.
-- Head-to-head, PIMC-greedy leads on Burn (+10.5, 3 SE) and ties on Faeries. Against the offline search the
-  sampling-trained model scores higher on both decks (+4.5 ± 3.2 overall, under 1.5 SE). Neither result is clear.
-- No P2 model has played the offline search under PIMC with the hand hidden, so these numbers have no baseline yet.
+- Under PIMC with the hand hidden, P2-3 and P2-2 skip far fewer lands than in the full-information Burn mirror
+  (Nov 30: 12.9% and 9.5%), and PIMC-greedy stays low (2-4%).
+- PIMC-sampling skips 9-14%, although its training games show 4-5% by most-visited move: training on sampled moves
+  brings the skipping back.
 
-Cost ≈ $164: the 8x8 ≈ $139 (156 pod-h, by the pods' file times; boot and image pulls add some), the mirror reruns
-≈ $12 (13 pod-h), training ≈ $14 (2 × RTX PRO 6000 at $2.69/h), the six evaluations ≈ $5. One stray pod launched
-without a config failed its XMage build and shut itself down within minutes (≈ $0.05).
+Cost ≈ $174: the 8x8 ≈ $139 (156 pod-h, by the pods' file times; boot and image pulls add some), the mirror reruns
+≈ $12 (13 pod-h), training ≈ $14 (2 × RTX PRO 6000 at $2.69/h), the discarded first evaluation ≈ $5, the corrected
+evaluation ≈ $4.70 (5.3 pod-h). One stray pod launched without a config failed its XMage build and shut itself down
+within minutes (≈ $0.05).
 
 ## Throughput sweep (Nov 28)
 
