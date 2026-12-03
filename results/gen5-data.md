@@ -842,6 +842,21 @@ No failed games. For reference, P2-3 vs offline with full information on both si
 - Not run: PIMC-greedy vs P2-3, and P2-3 with PIMC and its hand hidden vs the full-information offline search, the
   baseline that would show what PIMC training is worth.
 
+**vs P2-1** (Dec 3; P2-1 = `v4-dd-players-legal-noname-h5-d128-sv20-es002-ld02-cos-s1/gnn` `model-e10`, the other model
+trained from scratch on a similar amount of data: 1.23M training states, 12 epochs, cosine 1e-4 → 1e-5; its data is
+Faeries vs the Pauper decks at perfect information). PIMC and hand hidden on both seats, PIMC model as player A
+(`h2h-pimc-greedy-vs-p21`, `h2h-pimc-sampling-vs-p21`):
+
+| mirror | PIMC-greedy vs P2-1 | PIMC-sampling vs P2-1 |
+|---|---|---|
+| Burn | 71.0% ± 3.2 | 57.0% ± 3.5 |
+| Faeries | 56.0% ± 3.5 | 45.5% ± 3.5 |
+| both | 63.5% ± 2.4 | 51.3% ± 2.5 |
+
+No failed games.
+- With equal data, PIMC-greedy beats P2-1 under PIMC, also on P2-1's own deck (Faeries +6, ≈1.7 SE); PIMC-sampling
+  is level with it. Sampled-move data is worse training data than most-visited-move data here.
+
 Discarded first run (Dec 2, `gen5-pimc-greedy-offline`, `gen5-pimc-sampling-offline`): `generate.sh` applied
 `PIMC=true SEE_HAND=false` to the offline seat as well, so the offline search also ran PIMC with the hand hidden.
 PIMC-greedy won 73.0% (Burn) / 63.0% (Faeries), PIMC-sampling 75.5% / 69.5%. `generate.sh` now leaves an offline seat
@@ -863,15 +878,18 @@ brackets):
 | PIMC-sampling | P2-3 | 13.7% (19.8%) | 1015 |
 | P2-3 | PIMC-sampling | 6.4% (7.1%) | 952 |
 | offline (perfect info) | PIMC-greedy / PIMC-sampling | 14.8% / 11.4% | ≈980 |
+| PIMC-greedy | P2-1 | 3.0% (5.4%) | 788 |
+| PIMC-sampling | P2-1 | 14.0% (18.1%) | 1005 |
+| P2-1 | PIMC-greedy / PIMC-sampling | 4.6% / 3.2% | ≈850 |
 
 - Under PIMC with the hand hidden, P2-3 and P2-2 skip far fewer lands than in the full-information Burn mirror
   (Nov 30: 12.9% and 9.5%), and PIMC-greedy stays low (2-4%).
-- PIMC-sampling skips 9-14%, although its training games show 4-5% by most-visited move: training on sampled moves
+- PIMC-sampling skips 9-14% against every opponent, although its training games show 4-5% by most-visited move: training on sampled moves
   brings the skipping back.
 
-Cost ≈ $174: the 8x8 ≈ $139 (156 pod-h, by the pods' file times; boot and image pulls add some), the mirror reruns
+Cost ≈ $179: the 8x8 ≈ $139 (156 pod-h, by the pods' file times; boot and image pulls add some), the mirror reruns
 ≈ $12 (13 pod-h), training ≈ $14 (2 × RTX PRO 6000 at $2.69/h), the discarded first evaluation ≈ $5, the corrected
-evaluation ≈ $4.70 (5.3 pod-h). One stray pod launched without a config failed its XMage build and shut itself down
+evaluation ≈ $4.70 (5.3 pod-h), the games vs P2-1 ≈ $5.40 (6.0 pod-h). One stray pod launched without a config failed its XMage build and shut itself down
 within minutes (≈ $0.05).
 
 ## Throughput sweep (Nov 28)
