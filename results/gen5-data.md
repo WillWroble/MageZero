@@ -887,6 +887,29 @@ brackets):
 - PIMC-sampling skips 9-14% against every opponent, although its training games show 4-5% by most-visited move: training on sampled moves
   brings the skipping back.
 
+Land injection (`util/land_inject.py`, Dec 3): P1's Burn mirror, opponent's-turn positions where the decision player
+skipped its land drop with a Mountain in hand (300-sim shard: 3161 positions; 1000-sim shard: 986). "Played" moves
+the Mountain to the battlefield; the table gives the share of positions whose value goes up (down) by more than .005.
+The PIMC models see the positions without the opponent's hand, as they were trained (`land_inject.py` now follows the
+checkpoint's `hide_opponent_hand`, like `test.py`); P2-1, P2-2 and P2-3 see it.
+
+| model | played up (down), 300-sim | played up (down), 1000-sim |
+|---|---|---|
+| P2-1 | 83% (9%) | 91% (3%) |
+| P2-2 | 93% (4%) | 89% (6%) |
+| P2-3 | 77% (15%) | 66% (22%) |
+| PIMC-greedy e3 (the pick) | 75% (19%) | 85% (9%) |
+| PIMC-greedy, mean of e1-e12 | 56% (range 43-76) | 74% (63-85) |
+| PIMC-sampling e5 (the pick) | 21% (76%) | 47% (47%) |
+| PIMC-sampling, mean of e1-e12 | 27% (range 14-40) | 50% (41-66) |
+
+- PIMC-sampling's value head mostly thinks playing the skipped land makes its position worse: on the 300-sim shard
+  it values 60-83% of the positions lower with the land played, at every epoch. PIMC-greedy is above it at every
+  epoch (by 15-58 points), and its pick is close to P2-3. Seeing more missed land drops in sampled games did not
+  teach the value of hitting them; it fits PIMC-sampling's 9-14% land skips in play.
+- Single runs move 20-40 points between epochs on this test (as in `value-perspective.md`), but the gap between the
+  two PIMC models holds across all 12.
+
 Cost ≈ $179: the 8x8 ≈ $139 (156 pod-h, by the pods' file times; boot and image pulls add some), the mirror reruns
 ≈ $12 (13 pod-h), training ≈ $14 (2 × RTX PRO 6000 at $2.69/h), the discarded first evaluation ≈ $5, the corrected
 evaluation ≈ $4.70 (5.3 pod-h), the games vs P2-1 ≈ $5.40 (6.0 pod-h). One stray pod launched without a config failed its XMage build and shut itself down

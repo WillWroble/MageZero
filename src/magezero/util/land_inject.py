@@ -13,7 +13,7 @@ import torch
 from torch.utils.data import DataLoader
 
 from dataset import H5Graphs, collate_batch, node_types
-from model import load_checkpoint, NodeType as T, DEVICE
+from model import load_checkpoint, load_model, NodeType as T, DEVICE
 from vocab import feature_id as F
 
 BASIC = os.environ.get("LAND", "Mountain")
@@ -128,6 +128,7 @@ if __name__ == "__main__":
     for name, path in models:
         try:
             model, vocab, edge_vocab = load_checkpoint(path)
+            hide = load_model(path).get("hide_opponent_hand", False)  # tested as trained, like test.py
         except Exception as e:
             print(f"{name:36} skipped: {path}: {e}", flush=True); continue
         model.to(DEVICE).eval()
@@ -135,6 +136,8 @@ if __name__ == "__main__":
             v = {}
             for k, ds in sets.items():
                 ds = copy.deepcopy(ds)
+                if hide:
+                    ds.hide_opponent_hand()
                 if model.arch.get("flat_zones"):
                     ds.flatten_zones(model.arch["flat_zones"])
                 ds.apply_vocab(vocab, edge_vocab); v[k] = predict(model, ds)
