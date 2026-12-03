@@ -747,6 +747,96 @@ Cost ≈ $108:
 - the self-play arms ≈ $71 (79 pod-h);
 - community-cloud and CPU probes ≈ $1.5.
 
+## PIMC with the opponent's hand hidden (Dec 1-3)
+
+XMage `8557c141` (= `60e338ae`). All games: 300 sims, priority priors 1.5 on both seats, target priors off,
+`prior_bonus` 0, PIMC on both seats, opponent's hand hidden (`see_opponent_hand: false`; the encoder then stores states
+without it), no noise, `max_pending` 8, 16 threads, secure 4090s.
+
+### P2-3 vs P2-2, 8x8 (Dec 1-2)
+
+P2-3 (`pauper-P2-3c-gnn/P2-3/model-e5-s80000`, player A, row deck) vs P2-2 (`pauper-P2-2v2-gnn/P2-2/model-e6-s60000`),
+56 pairings plus 8 mirrors, 100 games each, in two arms: the most-visited move (`h2h-p23-vs-p22-pimc`) and moves sampled
+∝ visits^(1/1.5) on both seats (`h2h-p23-vs-p22-pimc-sample`). The CawGates and Wildfire mirrors ran later as two
+50-game halves (`-h1` / `-h2`), as their 100-game configs don't exist.
+
+**Most-visited move**, P2-3's win % (diagonal: mirrors):
+
+| P2-3 ↓ / P2-2 → | Affinity | Burn | CawGates | Elves | Faeries | Rally | Spy | Wildfire | mean |
+|---|---|---|---|---|---|---|---|---|---|
+| **Affinity** | 54 | 48 | 47 | 54 | 64 | 33 | 47 | 61 | **51.1** |
+| **Burn** | 42 | 43 | 48 | 63 | 54 | 27 | 55 | 62 | **49.2** |
+| **CawGates** | 50 | 44 | 55 | 22 | 63 | 26 | 49 | 56 | **45.6** |
+| **Elves** | 58 | 45 | 81 | 46 | 75 | 35 | 54 | 60 | **56.8** |
+| **Faeries** | 35 | 55 | 46 | 22 | 45 | 11 | 38 | 48 | **37.5** |
+| **Rally** | 68 | 68 | 81 | 68 | 79 | 42 | 63 | 74 | **67.9** |
+| **Spy** | 47 | 38 | 54 | 54 | 65 | 54 | 61 | 56 | **53.6** |
+| **Wildfire** | 40 | 39 | 52 | 34 | 42 | 21 | 59 | 41 | **41.0** |
+
+6399 games: 50.3% ± 0.6; 1 failed game.
+
+**Sampling at temperature 1.5:**
+
+| P2-3 ↓ / P2-2 → | Affinity | Burn | CawGates | Elves | Faeries | Rally | Spy | Wildfire | mean |
+|---|---|---|---|---|---|---|---|---|---|
+| **Affinity** | 52 | 75 | 50 | 44 | 55 | 37 | 41 | 55 | **51.1** |
+| **Burn** | 37 | 52 | 22 | 28 | 20 | 13 | 36 | 59 | **33.4** |
+| **CawGates** | 57 | 73 | 50 | 21 | 69 | 23 | 54 | 74 | **52.6** |
+| **Elves** | 64 | 65 | 79 | 45 | 64 | 40 | 67 | 84 | **63.5** |
+| **Faeries** | 61 | 78 | 38 | 40 | 51 | 16 | 43 | 67 | **49.2** |
+| **Rally** | 69 | 87 | 73 | 60 | 82 | 55 | 55 | 75 | **69.5** |
+| **Spy** | 40 | 71 | 61 | 49 | 62 | 54 | 52 | 68 | **57.1** |
+| **Wildfire** | 22 | 58 | 27 | 20 | 27 | 20 | 31 | 30 | **29.4** |
+
+6399 games: 50.7% ± 0.6; 1 failed game.
+
+- With PIMC and the hand hidden, P2-3 is level with P2-2 in both arms. In the full-information baseline without PIMC
+  (8 mirrors, `b6ca7b35`, `max_pending` 4, prior bonus 0.1) it was 53.8%; the conditions differ in all of these.
+- Sampling doesn't change the overall result (+0.4 ± 0.8), but it moves which deck wins: Burn and Wildfire lose the most
+  from sampled moves whichever model plays them (P2-3's Burn 49 → 33%, its Wildfire 41 → 29%, while P2-3 gains against
+  P2-2's Burn and Wildfire), and Elves, Spy, CawGates and Faeries gain. Row means mix deck strength with model strength.
+
+### PIMC-greedy and PIMC-sampling: from scratch on each arm (Dec 2)
+
+The P2 architecture from scratch (no warm start), one model per arm, both seats' states (≈1.17M training states, 18.2K
+steps per epoch): cosine LR 1e-4 → 1e-5 over 12 epochs, seed 0, leaf dropout 0.05, `--drop-player-names`,
+`--hide-opponent-hand`. Splits `runpod/splits/PIMC-greedy.txt` / `PIMC-sampling.txt`: every 5th game of both arms
+held out of both models. Runs `pauper-PIMC-greedy-gnn/PIMC-greedy`, `pauper-PIMC-sampling-gnn/PIMC-sampling` (RTX
+PRO 6000; 2.8 h and 2.5 h).
+
+Held-out value at the picked epoch (lowest state-weighted value over both arms' held-out games):
+
+| model | epoch | greedy held-out | sampling held-out | both | pauper-offline | pauper-selfplay |
+|---|---|---|---|---|---|---|
+| PIMC-greedy | 3 | .0380 | .0564 | .0466 | .0552 | .0657 |
+| PIMC-sampling | 5 | .0506 | .0471 | .0490 | .0688 | .0726 |
+
+- Both pass their best value early (epochs 3-7 for PIMC-greedy, 5-6 for PIMC-sampling) and creep up after: 1.2M states
+  overfit within 12 epochs.
+- The greedy-trained model predicts the sampling arm's games almost as well as the sampling-trained one does, and
+  generalises better to the older Pauper sets (with the hand hidden there too).
+
+### PIMC-greedy and PIMC-sampling in play (Dec 2)
+
+Most-visited move on every seat, same settings as above, 200 games each, Burn and Faeries mirrors. Head-to-head:
+PIMC-greedy is player A (`h2h-pimc-greedy-vs-sampling`); vs offline: the offline search also runs PIMC with the hand
+hidden (`gen5-pimc-greedy-offline`, `gen5-pimc-sampling-offline`).
+
+| mirror | PIMC-greedy vs PIMC-sampling | PIMC-greedy vs offline | PIMC-sampling vs offline |
+|---|---|---|---|
+| Burn | 60.5% ± 3.5 | 73.0% ± 3.1 | 75.5% ± 3.0 |
+| Faeries | 50.0% ± 3.5 | 63.0% ± 3.4 | 69.5% ± 3.3 |
+| both | 55.3% ± 2.5 | 68.0% ± 2.3 | 72.5% ± 2.2 |
+
+No failed games.
+- Head-to-head, PIMC-greedy leads on Burn (+10.5, 3 SE) and ties on Faeries. Against the offline search the
+  sampling-trained model scores higher on both decks (+4.5 ± 3.2 overall, under 1.5 SE). Neither result is clear.
+- No P2 model has played the offline search under PIMC with the hand hidden, so these numbers have no baseline yet.
+
+Cost ≈ $164: the 8x8 ≈ $139 (156 pod-h, by the pods' file times; boot and image pulls add some), the mirror reruns
+≈ $12 (13 pod-h), training ≈ $14 (2 × RTX PRO 6000 at $2.69/h), the six evaluations ≈ $5. One stray pod launched
+without a config failed its XMage build and shut itself down within minutes (≈ $0.05).
+
 ## Throughput sweep (Nov 28)
 
 P2-2 (`pauper-P2-2v2-gnn/P2-2/model-e6-s60000`, priority priors 1.5, target off, 300 sims) piloting Affinity vs the
