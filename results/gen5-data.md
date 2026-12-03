@@ -857,6 +857,20 @@ No failed games.
 - With equal data, PIMC-greedy beats P2-1 under PIMC, also on P2-1's own deck (Faeries +6, ≈1.7 SE); PIMC-sampling
   is level with it. Sampled-move data is worse training data than most-visited-move data here.
 
+**PIMC-greedy vs P2-1 at perfect information** (Dec 3; no PIMC, hand visible on both seats, `h2h-pimc-greedy-vs-p21-pi`;
+PIMC-greedy now sees hand cards it never saw in training, P2-1 plays as trained):
+
+| mirror | both seats PIMC, hand hidden | both seats perfect info |
+|---|---|---|
+| Burn | 71.0% ± 3.2 | 75.5% ± 3.0 |
+| Faeries | 56.0% ± 3.5 | 44.5% ± 3.5 |
+| both | 63.5% ± 2.4 | 60.0% ± 2.4 |
+
+No failed games. Burn land skips at perfect information: PIMC-greedy 4.2% (6.4%), P2-1 9.6% (9.8%).
+- The reverse holds only on Faeries: at perfect information P2-1 wins its own deck 55.5% (−11.5 for PIMC-greedy,
+  ≈2.3 SE). On Burn PIMC-greedy is as strong or stronger with the hand visible. Burn needs little hidden-information
+  play; Faeries' counters and flash are where the information matters.
+
 Discarded first run (Dec 2, `gen5-pimc-greedy-offline`, `gen5-pimc-sampling-offline`): `generate.sh` applied
 `PIMC=true SEE_HAND=false` to the offline seat as well, so the offline search also ran PIMC with the hand hidden.
 PIMC-greedy won 73.0% (Burn) / 63.0% (Faeries), PIMC-sampling 75.5% / 69.5%. `generate.sh` now leaves an offline seat
@@ -910,9 +924,9 @@ checkpoint's `hide_opponent_hand`, like `test.py`); P2-1, P2-2 and P2-3 see it.
 - Single runs move 20-40 points between epochs on this test (as in `value-perspective.md`), but the gap between the
   two PIMC models holds across all 12.
 
-Cost ≈ $179: the 8x8 ≈ $139 (156 pod-h, by the pods' file times; boot and image pulls add some), the mirror reruns
+Cost ≈ $182: the 8x8 ≈ $139 (156 pod-h, by the pods' file times; boot and image pulls add some), the mirror reruns
 ≈ $12 (13 pod-h), training ≈ $14 (2 × RTX PRO 6000 at $2.69/h), the discarded first evaluation ≈ $5, the corrected
-evaluation ≈ $4.70 (5.3 pod-h), the games vs P2-1 ≈ $5.40 (6.0 pod-h). One stray pod launched without a config failed its XMage build and shut itself down
+evaluation ≈ $4.70 (5.3 pod-h), the games vs P2-1 ≈ $5.40 (6.0 pod-h) and at perfect information ≈ $3.10 (3.5 pod-h). One stray pod launched without a config failed its XMage build and shut itself down
 within minutes (≈ $0.05).
 
 ## Throughput sweep (Nov 28)
