@@ -47,8 +47,8 @@ These are run directories; splits are in `runpod/splits/`.
 - **Data generation** (`runpod/generate.sh`, configs in `runpod/configs/`): 300 sims, priority priors on both seats
   at temperature 1.5 (`PRIORS=true`; `OPP_PRIORS` follows it), target priors off, opponent's hand visible,
   `max_pending` 8 (4 in the head-to-head baselines), 200 games per matchup, `prior_bonus: 0.0` (set in every config).
-  `generate.sh` overrides: `NOISE` / `NOISE_B` (each seat's eps; never on the offline search), `PIMC`, `SEE_HAND`,
-  `SAMPLE` / `TEMP` (both seats).
+  `generate.sh` overrides: `NOISE` / `NOISE_B` (each seat's eps; never on the offline search), `PIMC` and `SEE_HAND`
+  (network seats only; the offline search keeps perfect information), `SAMPLE` / `TEMP` (both seats).
 - **Training** (`train.py`): warm start from the previous model, lr 3e-5 cosine to 1e-5, 6 epochs, leaf dropout 0.05,
   `--drop-player-names`, `--val-every 20000`, train blocks with `holdout 5`. Pick the checkpoint with the lowest held-out
   value, never the last one blind.
