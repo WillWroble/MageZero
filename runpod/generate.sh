@@ -53,8 +53,8 @@ for C in $CONFIG; do
   # $NOISE and $NOISE_B (optional) player A's and player B's Dirichlet noise eps, e.g. 0.15 (A's is the first dirichlet_eps)
   # $PIMC, $SEE_HAND, $SAMPLE and $TEMP (optional) set both seats' mcts.pimc, hiddenInfo.see_opponent_hand,
   # selection.sample and selection.temperature (sampling is on for both seats or neither); PIMC and SEE_HAND skip an
-  # offline seat (player B in every config), which keeps perfect information
-  NET=$(sed -n '/^player_b:/,$p' $C | grep -q "offline_mode: true" && echo "0,/^player_b:/" || true)
+  # offline seat (player B in every config), which keeps perfect information, unless $OFFLINE_PIMC is true
+  NET=$([ "$OFFLINE_PIMC" != true ] && sed -n '/^player_b:/,$p' $C | grep -q "offline_mode: true" && echo "0,/^player_b:/" || true)
   sed -e "s|@TAG@|$TAG|g" -e "s|@TARGET_PRIORS@|${TARGET_PRIORS:-${PRIORS:-false}}|g" -e "s|@PRIORS@|${PRIORS:-false}|g" -e "s|@OPP_PRIORS@|${OPP_PRIORS:-${PRIORS:-false}}|g" ${THREADS:+-e "s|^  threads: .*|  threads: $THREADS|"} ${GAMES:+-e "s|^  games: .*|  games: $GAMES|"} ${MAX_PENDING:+-e "s|^    max_pending: .*|    max_pending: $MAX_PENDING|"} \
     ${NOISE:+-e "0,/^    dirichlet_eps: .*/s//    dirichlet_eps: $NOISE/"} ${NOISE_B:+-e "/^player_b:/,/^    dirichlet_eps: /s/^    dirichlet_eps: .*/    dirichlet_eps: $NOISE_B/"} \
     ${PIMC:+-e "${NET}s|^    pimc: .*|    pimc: $PIMC|"} ${SEE_HAND:+-e "${NET}s|^    see_opponent_hand: .*|    see_opponent_hand: $SEE_HAND|"} \
