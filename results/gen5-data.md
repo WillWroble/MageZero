@@ -1011,6 +1011,21 @@ trained sets together), against PIMC-greedy `model-e3` where the sets are shared
 
 Cost ≈ $12 (≈4.4 h at $2.69/h, including the final `test.py`).
 
+**PIMC-2 vs P2-3** (Dec 4; PIMC-2 `model-e6` as player A, P2-3 `model-e5-s80000`; PIMC and the hand hidden on both seats,
+most-visited move, 200 games, priors 1.5, `prior_bonus` 0, XMage `8557c141`, `max_pending` 8; `h2h-pimc2-vs-p23`):
+
+| mirror | PIMC-2 vs P2-3 | PIMC-sampling vs P2-3 (Dec 3, same settings) |
+|---|---|---|
+| Burn | 58.0% ± 3.5 | 41.5% ± 3.5 |
+| Faeries | 54.5% ± 3.5 | 41.5% ± 3.5 |
+| both | 56.3% ± 2.5 | 41.5% ± 2.5 |
+
+No failed games. Burn land skips (Pass top at < 3 own lands, < 4 in brackets): PIMC-2 8.8% (16.3%), P2-3 5.5% (7.0%).
+- PIMC-2, trained only on PIMC games (P2-3's and P2-2's), beats P2-3 under PIMC on both mirrors (+6.3, ≈2.5 SE).
+- Its land skips rose from PIMC-greedy's 2-4% to 8.8%, now above P2-3's.
+
+Cost ≈ $3.40 (3.8 pod-h).
+
 ## Throughput sweep (Nov 28)
 
 P2-2 (`pauper-P2-2v2-gnn/P2-2/model-e6-s60000`, priority priors 1.5, target off, 300 sims) piloting Affinity vs the
