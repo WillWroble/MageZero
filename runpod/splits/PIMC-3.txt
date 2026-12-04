@@ -1,0 +1,27 @@
+# PIMC-3: PIMC-2 (pauper-PIMC-2-gnn/PIMC-2 model-e6) warm-started on PIMC-2's own games only (Dec 4; 50 games per
+# matchup, PIMC and the opponent's hand hidden on every seat incl. the offline search, most-visited move, priors 1.5,
+# prior_bonus 0, XMage 8557c141): PIMC-2 vs PIMC-greedy (8x8; CawGates and Wildfire mirrors from their -h1 configs),
+# PIMC-2 self-play (36 matchups) and PIMC-2 vs offline (8x8). Both seats. Validated on everything: the held-out fifth
+# of every earlier PIMC block (games no PIMC model trained on), the sampling arm's held-out fifth and the two older
+# Pauper sets. Trained and tested with the opponent's hand hidden. Paths from /workspace: the repo checkout (repo/)
+# and runs on the volume (runs/). Blocks without 'train' are val sets.
+train pimc2-pimc1 holdout 5:
+runs/h2h-pimc2-vs-pimc1/Player[AB]/.*
+train pimc2-selfplay holdout 5:
+runs/gen5-pimc2-selfplay/Player[AB]/.*
+train pimc2-offline holdout 5:
+runs/gen5-pimc2-offline/Player[AB]/.*
+greedy holdout 5:
+runs/h2h-p23-vs-p22-pimc/Player[AB]/.*
+p23-p21 holdout 5:
+runs/h2h-p23-vs-p21-pimc/Player[AB]/.*
+p23-selfplay holdout 5:
+runs/gen5-p23-selfplay-pimc/Player[AB]/.*
+p23-offline holdout 5:
+runs/gen5-p23-offline-pimc/Player[AB]/.*
+sampling holdout 5:
+runs/h2h-p23-vs-p22-pimc-sample/Player[AB]/.*
+pauper-offline holdout 5:
+runs/gen5-offline/Player[AB]/.*
+pauper-selfplay holdout 5:
+runs/gen5-selfplay/Player[AB]/.*
