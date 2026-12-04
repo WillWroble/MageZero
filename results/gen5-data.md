@@ -993,6 +993,24 @@ seats, every 5th game held out; the sampling arm, pauper-offline and pauper-self
 PIMC-greedy `model-e3`, lr 3e-5 cosine to 1e-5, 6 epochs, leaf dropout 0.05, `--drop-player-names`,
 `--hide-opponent-hand`, `--val-every 20000` (`pauper-PIMC-2-gnn/PIMC-2`, RTX PRO 6000, launched Dec 4 05:06 UTC).
 
+2.54M training states, 39.7K steps per epoch (≈20 min). Held-out value (state-weighted; "train blocks" = the four
+trained sets together), against PIMC-greedy `model-e3` where the sets are shared:
+
+| checkpoint | greedy | P2-3 vs P2-1 | P2-3 self-play | P2-3 vs offline | train blocks | sampling | pauper-offline | pauper-selfplay |
+|---|---|---|---|---|---|---|---|---|
+| PIMC-greedy e3 | .0380 | | | | | .0564 | .0552 | .0657 |
+| PIMC-2 e1 | .0346 | .0340 | .0345 | .0428 | .0360 | .0530 | .0514 | .0631 |
+| PIMC-2 e3 | .0340 | .0332 | .0351 | .0415 | .0353 | .0546 | .0509 | .0633 |
+| PIMC-2 e4 | .0337 | .0329 | .0342 | .0414 | .0350 | .0535 | .0510 | .0617 |
+| PIMC-2 e5 | .0336 | .0327 | .0347 | .0414 | .0350 | .0541 | .0506 | .0627 |
+| **PIMC-2 e6** (pick) | .0336 | .0329 | .0342 | .0413 | .0349 | .0542 | .0508 | .0623 |
+
+- PIMC-2 is better than PIMC-greedy on every shared set: its own greedy held-out games −.0044 (−12%), the sampling arm
+  −.002, the older Pauper sets −.003 to −.004.
+- Held-out value flattens from epoch 4 (.0350, .0350, .0349); the pick is `model-e6`, level with e4 and e5.
+
+Cost ≈ $12 (≈4.4 h at $2.69/h, including the final `test.py`).
+
 ## Throughput sweep (Nov 28)
 
 P2-2 (`pauper-P2-2v2-gnn/P2-2/model-e6-s60000`, priority priors 1.5, target off, 300 sims) piloting Affinity vs the
