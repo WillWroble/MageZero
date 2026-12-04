@@ -1024,6 +1024,21 @@ No failed games. Burn land skips (Pass top at < 3 own lands, < 4 in brackets): P
 - PIMC-2, trained only on PIMC games (P2-3's and P2-2's), beats P2-3 under PIMC on both mirrors (+6.3, ≈2.5 SE).
 - Its land skips rose from PIMC-greedy's 2-4% to 8.8%, now above P2-3's.
 
+Land injection (`util/land_inject.py`, P1's Burn mirror, hand hidden; share of positions whose value goes up (down)
+when the skipped Mountain is played):
+
+| checkpoint | 300-sim | 1000-sim |
+|---|---|---|
+| PIMC-greedy e3 (its warm start) | 75% (19%) | 85% (9%) |
+| PIMC-2 e1 / e2 / e3 | 65% / 55% / 65% | 81% / 73% / 81% |
+| PIMC-2 e4 | 84% (11%) | 92% (5%) |
+| PIMC-2 e5 | 67% (25%) | 83% (11%) |
+| **PIMC-2 e6** (the pick) | 69% (25%) | 82% (12%) |
+
+- PIMC-2's value head still prefers the land played in most positions (mean over epochs 68% / 82%), nothing like
+  PIMC-sampling's 27% / 50%. Its pick is a little below PIMC-greedy e3 on the 300-sim shard; e4 is the best checkpoint
+  of either model on this test. The rise in skips in play is not a value head that undervalues land drops.
+
 Cost ≈ $3.40 (3.8 pod-h).
 
 ## Throughput sweep (Nov 28)
