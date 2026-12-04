@@ -929,6 +929,70 @@ Cost ≈ $182: the 8x8 ≈ $139 (156 pod-h, by the pods' file times; boot and im
 evaluation ≈ $4.70 (5.3 pod-h), the games vs P2-1 ≈ $5.40 (6.0 pod-h) and at perfect information ≈ $3.10 (3.5 pod-h). One stray pod launched without a config failed its XMage build and shut itself down
 within minutes (≈ $0.05).
 
+### P2-3's PIMC games: vs P2-1, self-play and vs offline (Dec 3-4)
+
+P2-3 (`pauper-P2-3c-gnn/P2-3/model-e5-s80000`), 50 games per matchup, PIMC and the opponent's hand hidden on every seat
+(the offline search too: `generate.sh` `OFFLINE_PIMC=true`), most-visited move, priors 1.5 on the network seats,
+`prior_bonus` 0, no noise, XMage `8557c141`, `max_pending` 8, secure 4090s. P2-1 = `model-e10`. The CawGates and
+Wildfire mirrors vs P2-1 ran from their `-h1` configs. Output `h2h-p23-vs-p21-pimc`, `gen5-p23-selfplay-pimc`,
+`gen5-p23-offline-pimc`; the training data of PIMC-2 below.
+
+**P2-3 vs P2-1**
+
+| P2-3 ↓ / P2-1 → | Affinity | Burn | CawGates | Elves | Faeries | Rally | Spy | Wildfire | mean |
+|---|---|---|---|---|---|---|---|---|---|
+| **Affinity** | 62 | 68 | 66 | 58 | 74 | 54 | 64 | 78 | **65.5** |
+| **Burn** | 50 | 46 | 50 | 74 | 54 | 18 | 72 | 78 | **55.2** |
+| **CawGates** | 64 | 70 | 66 | 36 | 70 | 26 | 50 | 68 | **56.2** |
+| **Elves** | 72 | 54 | 86 | 72 | 82 | 42 | 62 | 80 | **68.8** |
+| **Faeries** | 50 | 56 | 50 | 32 | 62 | 24 | 56 | 48 | **47.2** |
+| **Rally** | 72 | 88 | 86 | 74 | 88 | 54 | 54 | 80 | **74.5** |
+| **Spy** | 60 | 60 | 76 | 60 | 60 | 56 | 42 | 76 | **61.2** |
+| **Wildfire** | 56 | 48 | 74 | 48 | 62 | 26 | 74 | 52 | **55.0** |
+
+64 matchups, 3200 games: 60.5% ± 0.9; failed 0; 46.0 pod-h ≈ $41
+
+**P2-3 vs offline** (the offline search also PIMC with the hand hidden)
+
+| P2-3 ↓ / offline → | Affinity | Burn | CawGates | Elves | Faeries | Rally | Spy | Wildfire | mean |
+|---|---|---|---|---|---|---|---|---|---|
+| **Affinity** | 84 | 80 | 88 | 78 | 80 | 54 | 80 | 88 | **79.0** |
+| **Burn** | 70 | 68 | 90 | 86 | 64 | 40 | 82 | 86 | **73.2** |
+| **CawGates** | 76 | 74 | 94 | 66 | 82 | 62 | 80 | 86 | **77.5** |
+| **Elves** | 84 | 68 | 98 | 76 | 92 | 62 | 78 | 98 | **82.0** |
+| **Faeries** | 66 | 76 | 88 | 69 | 68 | 30 | 60 | 84 | **67.7** |
+| **Rally** | 94 | 82 | 94 | 84 | 96 | 68 | 64 | 96 | **84.8** |
+| **Spy** | 82 | 68 | 82 | 76 | 76 | 70 | 66 | 82 | **75.2** |
+| **Wildfire** | 78 | 56 | 94 | 64 | 74 | 38 | 86 | 90 | **72.5** |
+
+64 matchups, 3199 games: 76.5% ± 0.7; failed 1; 24.4 pod-h ≈ $22
+
+**P2-3 vs P2-3** (row deck's win %; mirrors: the first seat's)
+
+| row ↓ / column → | Affinity | Burn | CawGates | Elves | Faeries | Rally | Spy | Wildfire | mean |
+|---|---|---|---|---|---|---|---|---|---|
+| **Affinity** | 60 | 52 | 54 | 48 | 62 | 48 | 46 | 68 | **54.8** |
+| **Burn** | · | 48 | 50 | 58 | 50 | 28 | 56 | 64 | **50.6** |
+| **CawGates** | · | · | 50 | 14 | 72 | 28 | 48 | 52 | **44.0** |
+| **Elves** | · | · | · | 46 | 70 | 44 | 50 | 62 | **54.4** |
+| **Faeries** | · | · | · | · | 52 | 20 | 38 | 46 | **39.0** |
+| **Rally** | · | · | · | · | · | 50 | 38 | 76 | **54.7** |
+| **Spy** | · | · | · | · | · | · | 60 | 52 | **56.0** |
+| **Wildfire** | · | · | · | · | · | · | · | 32 | **32.0** |
+
+36 matchups, 1800 games: 49.8% ± 1.2; failed 0; 24.9 pod-h ≈ $22
+
+- P2-3 beats P2-1 under PIMC by 60.5%, and the offline search (also under PIMC) by 76.5%.
+
+Cost ≈ $85 (95 pod-h × $0.89, by the pods' file times; Dec 3 21:20 to Dec 4 04:48 UTC).
+
+### PIMC-2: PIMC-greedy warm-started on its pool plus these games (Dec 4)
+
+`runpod/splits/PIMC-2.txt`: PIMC-greedy's pool (P2-3 vs P2-2, most-visited arm) plus the three batches above, both
+seats, every 5th game held out; the sampling arm, pauper-offline and pauper-selfplay as val sets. Warm start from
+PIMC-greedy `model-e3`, lr 3e-5 cosine to 1e-5, 6 epochs, leaf dropout 0.05, `--drop-player-names`,
+`--hide-opponent-hand`, `--val-every 20000` (`pauper-PIMC-2-gnn/PIMC-2`, RTX PRO 6000, launched Dec 4 05:06 UTC).
+
 ## Throughput sweep (Nov 28)
 
 P2-2 (`pauper-P2-2v2-gnn/P2-2/model-e6-s60000`, priority priors 1.5, target off, 300 sims) piloting Affinity vs the
