@@ -1124,6 +1124,22 @@ Dec 5 00:01 UTC).
 
 Cost ≈ $4.20 (1.6 h at $2.69/h).
 
+**PIMC-3 vs PIMC-2** (Dec 5; PIMC-3 `model-e3` as player A, PIMC-2 `model-e6`; PIMC and the hand hidden on both seats,
+most-visited move, 200 games, priors 1.5, `prior_bonus` 0, XMage `8557c141`, `max_pending` 8; `h2h-pimc3-vs-pimc2`):
+
+| mirror | PIMC-3 vs PIMC-2 |
+|---|---|
+| Burn | 43.5% ± 3.5 |
+| Faeries | 58.5% ± 3.5 |
+| both | 51.0% ± 2.5 |
+
+No failed games. Burn land skips (Pass top at < 3 own lands, < 4 in brackets): PIMC-3 10.2% (18.5%), PIMC-2 6.1% (12.7%).
+- Level overall: better on Faeries (+8.5, ≈2.4 SE), worse on Burn (−6.5, ≈1.9 SE). The update on PIMC-2's games alone
+  does not clearly improve on PIMC-2.
+- Land skips keep rising: PIMC-greedy 2-4%, PIMC-2 8.8% (vs P2-3), PIMC-3 10.2%.
+
+Cost ≈ $3.20 (3.6 pod-h).
+
 ## Throughput sweep (Nov 28)
 
 P2-2 (`pauper-P2-2v2-gnn/P2-2/model-e6-s60000`, priority priors 1.5, target off, 300 sims) piloting Affinity vs the
