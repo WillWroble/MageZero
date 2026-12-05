@@ -1041,6 +1041,72 @@ when the skipped Mountain is played):
 
 Cost ≈ $3.40 (3.8 pod-h).
 
+### PIMC-2's games: vs PIMC-greedy, self-play and vs offline (Dec 4)
+
+PIMC-2 (`pauper-PIMC-2-gnn/PIMC-2/model-e6`), 50 games per matchup, PIMC and the opponent's hand hidden on every seat
+(`OFFLINE_PIMC=true`), most-visited move, priors 1.5 on the network seats, `prior_bonus` 0, no noise, XMage
+`8557c141`, `max_pending` 8, secure 4090s. PIMC-greedy = `model-e3`. CawGates and Wildfire mirrors vs PIMC-greedy from
+their `-h1` configs. Output `h2h-pimc2-vs-pimc1`, `gen5-pimc2-selfplay`, `gen5-pimc2-offline`; the training data of PIMC-3.
+
+**PIMC-2 vs PIMC-greedy**
+
+| PIMC-2 ↓ / PIMC-greedy → | Affinity | Burn | CawGates | Elves | Faeries | Rally | Spy | Wildfire | mean |
+|---|---|---|---|---|---|---|---|---|---|
+| **Affinity** | 62 | 60 | 60 | 54 | 66 | 24 | 60 | 56 | **55.2** |
+| **Burn** | 72 | 56 | 70 | 74 | 56 | 20 | 58 | 70 | **59.5** |
+| **CawGates** | 42 | 30 | 64 | 35 | 68 | 30 | 50 | 58 | **47.1** |
+| **Elves** | 54 | 32 | 90 | 52 | 74 | 26 | 50 | 60 | **54.8** |
+| **Faeries** | 30 | 36 | 38 | 32 | 48 | 10 | 42 | 44 | **35.0** |
+| **Rally** | 66 | 76 | 66 | 68 | 90 | 46 | 50 | 88 | **68.8** |
+| **Spy** | 54 | 44 | 62 | 54 | 62 | 58 | 64 | 58 | **57.0** |
+| **Wildfire** | 40 | 28 | 38 | 26 | 64 | 20 | 40 | 38 | **36.8** |
+
+64 matchups, 3199 games: 51.8% ± 0.9; failed 1; 37.8 pod-h ≈ $34
+
+**PIMC-2 vs offline** (the offline search also PIMC with the hand hidden)
+
+| PIMC-2 ↓ / offline → | Affinity | Burn | CawGates | Elves | Faeries | Rally | Spy | Wildfire | mean |
+|---|---|---|---|---|---|---|---|---|---|
+| **Affinity** | 88 | 72 | 86 | 72 | 82 | 54 | 86 | 96 | **79.5** |
+| **Burn** | 86 | 78 | 78 | 90 | 84 | 54 | 92 | 94 | **82.0** |
+| **CawGates** | 90 | 72 | 88 | 76 | 92 | 48 | 96 | 88 | **81.2** |
+| **Elves** | 82 | 74 | 94 | 94 | 90 | 62 | 96 | 72 | **83.0** |
+| **Faeries** | 84 | 70 | 92 | 68 | 76 | 36 | 58 | 76 | **70.0** |
+| **Rally** | 92 | 94 | 94 | 92 | 96 | 66 | 80 | 96 | **88.8** |
+| **Spy** | 66 | 66 | 80 | 66 | 64 | 64 | 66 | 88 | **70.0** |
+| **Wildfire** | 84 | 62 | 98 | 66 | 72 | 46 | 74 | 84 | **73.2** |
+
+64 matchups, 3200 games: 78.5% ± 0.7; failed 0; 25.3 pod-h ≈ $23
+
+**PIMC-2 vs PIMC-2** (row deck's win %; mirrors: the first seat's)
+
+| row ↓ / column → | Affinity | Burn | CawGates | Elves | Faeries | Rally | Spy | Wildfire | mean |
+|---|---|---|---|---|---|---|---|---|---|
+| **Affinity** | 52 | 36 | 52 | 34 | 60 | 34 | 42 | 54 | **45.5** |
+| **Burn** | · | 50 | 66 | 64 | 58 | 30 | 52 | 82 | **57.4** |
+| **CawGates** | · | · | 50 | 28 | 86 | 20 | 38 | 60 | **47.0** |
+| **Elves** | · | · | · | 36 | 62 | 42 | 52 | 68 | **52.0** |
+| **Faeries** | · | · | · | · | 54 | 20 | 38 | 46 | **39.5** |
+| **Rally** | · | · | · | · | · | 38 | 50 | 80 | **56.0** |
+| **Spy** | · | · | · | · | · | · | 54 | 38 | **46.0** |
+| **Wildfire** | · | · | · | · | · | · | · | 38 | **38.0** |
+
+36 matchups, 1800 games: 49.0% ± 1.2; failed 0; 23.6 pod-h ≈ $21
+
+- PIMC-2 beats PIMC-greedy only 51.8% over the 8x8, although it won 56.3% against P2-3 on the Burn and Faeries
+  mirrors; its edge is uneven by deck (Faeries 35%, Wildfire 37% as PIMC-2's deck).
+- Against the offline search (also under PIMC) PIMC-2 scores 78.5%, P2-3 76.5% (Dec 3, same settings).
+
+Cost ≈ $77 (87 pod-h × $0.89; Dec 4 16:46 UTC to Dec 5 ≈00:00 UTC).
+
+### PIMC-3: PIMC-2 warm-started on its own games only (Dec 5)
+
+`runpod/splits/PIMC-3.txt`: the three batches above, both seats, every 5th game held out. Validated on everything: the
+held-out fifth of every earlier PIMC block (no PIMC model trained on those games), the sampling arm and the two older
+Pauper sets. Warm start from PIMC-2 `model-e6`, lr 3e-5 cosine to 1e-5, 3 epochs, leaf dropout 0.05,
+`--drop-player-names`, `--hide-opponent-hand`, `--val-every 20000` (`pauper-PIMC-3-gnn/PIMC-3`, RTX PRO 6000, launched
+Dec 5 00:01 UTC).
+
 ## Throughput sweep (Nov 28)
 
 P2-2 (`pauper-P2-2v2-gnn/P2-2/model-e6-s60000`, priority priors 1.5, target off, 300 sims) piloting Affinity vs the
