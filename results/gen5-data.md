@@ -1140,6 +1140,32 @@ No failed games. Burn land skips (Pass top at < 3 own lands, < 4 in brackets): P
 
 Cost ≈ $3.20 (3.6 pod-h).
 
+### PIMC-3b: PIMC-3 redone on PIMC-2's pool plus PIMC-2's games (Dec 5)
+
+`runpod/splits/PIMC-3b.txt`: PIMC-2's training pool (P2-3 vs P2-2 most-visited arm, P2-3 vs P2-1, P2-3 self-play, P2-3
+vs offline) plus PIMC-2's games (vs PIMC-greedy, self-play, vs offline), both seats, the same held-out fifths as PIMC-2
+and PIMC-3; the sampling arm and the two older Pauper sets as val sets. Warm start from PIMC-2 `model-e6`, lr 3e-5
+cosine to 1e-5, 3 epochs, leaf dropout 0.05, `--drop-player-names`, `--hide-opponent-hand`, `--val-every 20000`
+(`pauper-PIMC-3b-gnn/PIMC-3b`). 3.70M training states, 57.8K steps per epoch, ≈30 min per epoch on an RTX PRO 6000
+with 283 GB. A first attempt on a 188 GB host hung loading the data for 2 h 10 min and was killed (as P2-3's did).
+
+Held-out value, state-weighted:
+
+| checkpoint | greedy | P2-3 vs P2-1 | P2-3 self-play | P2-3 vs offline | PIMC-2 vs PIMC-greedy | PIMC-2 self-play | PIMC-2 vs offline | sampling | pauper-offline | pauper-selfplay |
+|---|---|---|---|---|---|---|---|---|---|---|
+| PIMC-2 e6 | .0336 | .0329 | .0342 | .0413 | | | | .0542 | .0508 | .0623 |
+| PIMC-3 e3 | .0361 | .0354 | .0362 | .0434 | .0350 | .0318 | .0420 | .0590 | .0531 | .0623 |
+| PIMC-3b e1 | .0340 | .0328 | .0342 | .0417 | .0352 | .0319 | .0418 | .0536 | .0509 | .0610 |
+| PIMC-3b e2 | .0337 | .0323 | .0334 | .0421 | .0349 | .0315 | .0423 | .0539 | .0517 | .0611 |
+| **PIMC-3b e3-s20000** (pick) | .0333 | .0319 | .0331 | .0406 | .0348 | .0317 | .0411 | .0537 | .0501 | .0601 |
+| PIMC-3b e3 | .0335 | .0322 | .0339 | .0411 | .0347 | .0318 | .0410 | .0547 | .0507 | .0607 |
+
+- With the old pool kept in, there is no forgetting: PIMC-3b is better than PIMC-2 on every older block (−.0003 to
+  −.001) and on the three val sets, and level with or better than PIMC-3 on PIMC-2's new games.
+- Pick `model-e3-s20000` (.0349 over the seven trained blocks; e2-s40000 .0350).
+
+Cost ≈ $12.80: the run ≈ $7.00 (2.6 h at $2.69/h) plus ≈ $5.80 for the killed 188 GB attempt.
+
 ## Throughput sweep (Nov 28)
 
 P2-2 (`pauper-P2-2v2-gnn/P2-2/model-e6-s60000`, priority priors 1.5, target off, 300 sims) piloting Affinity vs the
