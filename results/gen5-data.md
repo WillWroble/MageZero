@@ -1220,6 +1220,17 @@ Mountain is played):
 - Every recent value head prefers the land played in most positions; the heuristic targets don't add to it (PIMC-3h e3
   is below PIMC-3b on this test). The rising land skips in play are not a value-head problem this test can see.
 
+Across all nine checkpoints of each run (e1-e3 with their 20K/40K-step checkpoints), "played up":
+
+| run | 300-sim: mean, sd (range) | 1000-sim: mean, sd (range) |
+|---|---|---|
+| PIMC-3b | 80%, 6.1 (67-89) | 89%, 3.5 (82-94) |
+| PIMC-3h | 75%, 3.2 (70-80) | 88%, 3.0 (84-94) |
+
+- PIMC-3h's checkpoints agree more on the 300-sim shard (half the spread), at a slightly lower level; on the 1000-sim
+  shard both are as steady. Both are far steadier than the from-scratch PIMC-greedy (43-76 on 300-sim) or PIMC-2
+  (55-84).
+
 Cost ≈ $8.80 (3.3 h at $2.69/h).
 
 ## Throughput sweep (Nov 28)
