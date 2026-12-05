@@ -1166,6 +1166,23 @@ Held-out value, state-weighted:
 
 Cost ≈ $12.80: the run ≈ $7.00 (2.6 h at $2.69/h) plus ≈ $5.80 for the killed 188 GB attempt.
 
+**PIMC-3b vs PIMC-2** (Dec 5; PIMC-3b `model-e3-s20000` as player A, PIMC-2 `model-e6`; PIMC and the hand hidden on
+both seats, most-visited move, 200 games, priors 1.5, `prior_bonus` 0, XMage `8557c141`, `max_pending` 8;
+`h2h-pimc3b-vs-pimc2`):
+
+| mirror | PIMC-3b vs PIMC-2 | PIMC-3 vs PIMC-2 |
+|---|---|---|
+| Burn | 51.5% ± 3.5 | 43.5% ± 3.5 |
+| Faeries | 53.0% ± 3.5 | 58.5% ± 3.5 |
+| both | 52.3% ± 2.5 | 51.0% ± 2.5 |
+
+No failed games. Burn land skips (Pass top at < 3 own lands, < 4 in brackets): PIMC-3b 9.3% (21.1%), PIMC-2 10.2% (16.0%).
+- Within noise of PIMC-2 on both mirrors; no Burn loss as with PIMC-3, but no clear gain either.
+- Land skips stay high: ≈9-10% at < 3 lands for both models here, and PIMC-3b's < 4 rate (21%) is the highest yet.
+  PIMC-2's own rate varies by game set (6.1% vs PIMC-3, 8.8% vs P2-3, 10.2% here; ≈±1 point each).
+
+Cost ≈ $2.50 (2.8 pod-h).
+
 ## Throughput sweep (Nov 28)
 
 P2-2 (`pauper-P2-2v2-gnn/P2-2/model-e6-s60000`, priority priors 1.5, target off, 300 sims) piloting Affinity vs the
