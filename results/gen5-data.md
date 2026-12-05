@@ -1233,6 +1233,24 @@ Across all nine checkpoints of each run (e1-e3 with their 20K/40K-step checkpoin
 
 Cost ≈ $8.80 (3.3 h at $2.69/h).
 
+**PIMC-3h vs PIMC-3b** (Dec 5; PIMC-3h `model-e3` as player A, PIMC-3b `model-e3-s20000`; PIMC and the hand hidden on
+both seats, most-visited move, 200 games, priors 1.5, `prior_bonus` 0, XMage `8557c141`, `max_pending` 8;
+`h2h-pimc3h-vs-pimc3b`):
+
+| mirror | PIMC-3h vs PIMC-3b |
+|---|---|
+| Burn | 48.5% ± 3.5 |
+| Faeries | 54.0% ± 3.5 |
+| both | 51.3% ± 2.5 |
+
+No failed games. Burn land skips in the same games (Pass top at < 3 own lands, < 4 in brackets): PIMC-3h 6.4% (14.2%),
+PIMC-3b 9.9% (16.3%).
+- Level in play (within noise on both mirrors).
+- PIMC-3h skips fewer land drops than PIMC-3b in the same games: −3.5 points at < 3 lands (≈2.5 SE), −2.1 at < 4. The
+  heuristic targets help land drops in play although the injection test didn't show it in the value head.
+
+Cost ≈ $2.90 (3.3 pod-h).
+
 ## Throughput sweep (Nov 28)
 
 P2-2 (`pauper-P2-2v2-gnn/P2-2/model-e6-s60000`, priority priors 1.5, target off, 300 sims) piloting Affinity vs the
