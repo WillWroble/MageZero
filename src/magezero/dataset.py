@@ -273,6 +273,8 @@ class H5Graphs(Dataset):
     flat_zones: see flatten_zones (after hide_opponent_hand, which finds hands by their zone); "players", "entities",
                 "leaves" and "context" also change the edges (flatten_zones mode).
     entity_dropout: __getitem__ drops cards and permanents with this probability (drop_entities); set on training data.
+    p_heuristic: __getitem__ replaces the value label with heuristic[k] (heuristic_values) with this probability; set
+                 on training data.
     td: if given, the value labels (resultLabel) are rebuilt with this discount (td_labels) instead of the stored ones.
     source: a directory (every shard under it) or a list of (shard path, games or None for all), as read_split gives.
     """
@@ -335,6 +337,7 @@ class H5Graphs(Dataset):
             self.flatten_zones(flat_zones)
         self.check_candidates()
         self.entity_dropout, self.rng = 0.0, np.random.default_rng()
+        self.p_heuristic, self.heuristic = 0.0, None
 
         if vocab is not None:
             self.apply_vocab(vocab, edge_vocab)
@@ -399,6 +402,53 @@ class H5Graphs(Dataset):
         self.cand_node = np.concatenate(cols[8])
         print(f"flattened zones: {removed} ZONE nodes removed of {n0}")
 
+    def heuristic_values(self) -> np.ndarray:
+        """XMage's offline evaluator (GameStateEvaluator3) per state, from the decision player's side:
+        tanh((score(me) - score(opponent)) / 15), score = 0.6 * max(life, 0) + H(hand size) + sum over the player's
+        battlefield permanents of 1 + mana value (H harmonic). Needs the raw ids (before apply_vocab). Works on sparse
+        index arrays, not full node-length ones, so it fits beside a large pool."""
+        e_state = states_of(self.edge_offsets)
+        child, parent = self.edge_child + self.offsets[e_state], self.edge_parent + self.offsets[e_state]
+        del e_state
+        t, ids = self.node_type, self.ids
+        leaf = t[child] == NodeType.LEAF
+
+        def leaf_of(name):  # (parent node, value) of every such leaf
+            hit = leaf & (ids[child] == feature_id(name))
+            return parent[hit], self.values[child[hit]].astype(np.float32)
+
+        def lookup(keys, vals, nodes, default=None):  # vals[keys == node] for each node (keys unique)
+            order = np.argsort(keys)
+            keys, vals = keys[order], vals[order]
+            i = np.clip(np.searchsorted(keys, nodes), 0, max(len(keys) - 1, 0))
+            found = keys[i] == nodes if len(keys) else np.zeros(len(nodes), bool)
+            return np.where(found, vals[i], default) if default is not None else vals[i]
+
+        players = np.flatnonzero(t == NodeType.PLAYER)
+        score = np.zeros(len(players), np.float32)
+        node, life = leaf_of("LifeTotal")
+        np.add.at(score, np.searchsorted(players, node), 0.6 * np.maximum(life, 0))
+        node, hand = leaf_of("HandSize")
+        harmonic = np.concatenate([[0], np.cumsum(1 / np.arange(1, 256))]).astype(np.float32)
+        np.add.at(score, np.searchsorted(players, node), harmonic[np.clip(hand, 0, 255).astype(int)])
+        decider = np.isin(players, leaf_of("IsDecisionPlayer")[0])
+
+        zones = leaf_of("Battlefield")[0]
+        zones = np.unique(zones[t[zones] == NodeType.ZONE])
+        on_bf = np.zeros(len(t), bool)
+        on_bf[zones] = True
+        own = on_bf[child] & (t[parent] == NodeType.PLAYER)
+        perm = (t[child] == NodeType.PERMANENT) & on_bf[parent]
+        perm_node = child[perm]
+        perm_owner = lookup(child[own], parent[own], parent[perm])
+        mana_node, mana = leaf_of("ManaValue")
+        del child, parent, leaf, own, perm, on_bf
+        np.add.at(score, np.searchsorted(players, perm_owner), 1 + lookup(mana_node, mana, perm_node, 0.0))
+
+        state = np.searchsorted(self.offsets, players, side="right") - 1
+        diff = np.bincount(state, weights=np.where(decider, score, -score), minlength=self.N)
+        return np.tanh(diff / 15).astype(np.float32)
+
     def apply_vocab(self, vocab, edge_vocab) -> None:
         """Maps ids to embedding rows, then drops the raw ids and edge labels (the bulk of the memory)."""
         self.node_row, self.edge_row = map_ids(self.ids, self.node_type, self.edge_label, vocab, edge_vocab)
@@ -427,6 +477,9 @@ class H5Graphs(Dataset):
         c = slice(self.cand_offsets[k], self.cand_offsets[k + 1])
         item = [self.node_type[n], self.node_row[n], self.values[n], self.edge_child[e], self.edge_parent[e],
                 self.edge_row[e], self.cand_node[c], self.cand_visits[c], self.row[k]]
+        if self.p_heuristic and self.rng.random() < self.p_heuristic:
+            item[8] = item[8].copy()
+            item[8][0] = self.heuristic[k]
         if self.entity_dropout:
             keep, edges, local = drop_entities(item[0], item[3], item[4], item[6], self.entity_dropout, self.rng)
             item[:3] = (x[keep] for x in item[:3])

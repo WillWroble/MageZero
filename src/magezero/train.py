@@ -35,6 +35,7 @@ def train(
         only: str = None,
         resume: str = None,
         min_lr: float = None,
+        p_heuristic: float = 0.0,
 ):
     train_shards, val_shards = read_split(f"{out}/split.txt")
     ds = H5Graphs(train_shards, hide_opponent_hand=hide_opponent_hand, td=td, flat_zones=(arch or {}).get("flat_zones"))
@@ -49,6 +50,10 @@ def train(
         if len(vocab) != len(FeatureVocab.from_state_dict(checkpoint["feature_vocab"])):
             raise SystemExit(f"--resume: this data adds leaf ids to {resume}'s vocab; warm start with --checkpoint instead")
         start_epoch, opt_state = checkpoint["epoch"], checkpoint["optimizer_dense_state_dict"]
+    if p_heuristic:  # before apply_vocab, which drops the raw ids
+        ds.heuristic, ds.p_heuristic = ds.heuristic_values(), p_heuristic
+        print(f"p_heuristic {p_heuristic}: heuristic value mean {ds.heuristic.mean():+.3f}, sd {ds.heuristic.std():.3f}; "
+              f"corr with the labels {np.corrcoef(ds.heuristic, ds.row[:, 0])[0, 1]:+.3f}")
     ds.apply_vocab(vocab, edge_vocab)
     ds.entity_dropout = model.arch.get("entity_dropout", 0.0)
     val_sets = test.val_loaders(val_shards, vocab, edge_vocab, hide_opponent_hand, td, model.arch.get("flat_zones"))
@@ -217,6 +222,9 @@ if __name__ == "__main__":
     parser.add_argument("--seed", type=int)
     parser.add_argument("--lr", type=float, default=1e-4)
     parser.add_argument("--min-lr", type=float, help="decay the learning rate from --lr to this over the run (cosine)")
+    parser.add_argument("--p-heuristic", type=float, default=0.0,
+                        help="replace a training state's value label with XMage's offline heuristic "
+                             "(H5Graphs.heuristic_values) with this probability, drawn per sample")
     parser.add_argument("--hide-opponent-hand", action="store_true",
                         help="train and test on states without the non-deciding player's hand (H5Graphs.hide_opponent_hand)")
     parser.add_argument("--drop-player-names", action="store_true",
@@ -234,4 +242,4 @@ if __name__ == "__main__":
     if args.seed is not None:
         torch.manual_seed(args.seed)
     train(args.model, args.epochs, args.steps, args.checkpoint, args.arch, args.hide_opponent_hand, args.lr,
-          args.drop_player_names, args.td, args.val_every, args.only, args.resume, args.min_lr)
+          args.drop_player_names, args.td, args.val_every, args.only, args.resume, args.min_lr, args.p_heuristic)
