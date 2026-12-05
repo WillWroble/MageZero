@@ -1183,6 +1183,45 @@ No failed games. Burn land skips (Pass top at < 3 own lands, < 4 in brackets): P
 
 Cost ≈ $2.50 (2.8 pod-h).
 
+### PIMC-3h: PIMC-3b with heuristic value targets, p = 0.2 (Dec 5)
+
+`train.py --p-heuristic 0.2` (`8739845`): each time a training state is drawn, with probability 0.2 its value target is
+replaced by XMage's offline evaluator recomputed from the stored state (`H5Graphs.heuristic_values`:
+tanh((score(me) − score(opp)) / 15), score = 0.6·life + H(hand size) + Σ permanents (1 + mana value), as
+`GameStateEvaluator3`; matches a per-state reference to 2e-7). Validation keeps the stored labels. Otherwise PIMC-3b's
+run exactly (`runpod/splits/PIMC-3h.txt`, warm start PIMC-2 `model-e6`, 3 epochs; `pauper-PIMC-3h-gnn/PIMC-3h`). Over the
+pool the heuristic has mean +0.04, sd 0.54, correlation +0.80 with the stored labels.
+
+Held-out value against the stored labels:
+
+| checkpoint | greedy | P2-3 vs P2-1 | P2-3 self-play | P2-3 vs offline | PIMC-2 vs PIMC-greedy | PIMC-2 self-play | PIMC-2 vs offline | 7 trained | sampling | pauper-offline | pauper-selfplay |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| PIMC-3b e3-s20000 | .0333 | .0319 | .0331 | .0406 | .0348 | .0317 | .0411 | .0349 | .0537 | .0501 | .0601 |
+| PIMC-3h e1 | .0370 | .0340 | .0379 | .0413 | .0405 | .0372 | .0422 | .0382 | .0534 | .0459 | .0650 |
+| PIMC-3h e2 | .0361 | .0331 | .0365 | .0410 | .0396 | .0362 | .0419 | .0374 | .0532 | .0458 | .0638 |
+| **PIMC-3h e3** (pick) | .0356 | .0328 | .0367 | .0398 | .0388 | .0361 | .0405 | .0368 | .0529 | .0445 | .0630 |
+
+- As expected, the 20% heuristic targets cost value against the real labels on the network-vs-network blocks
+  (+.002 to +.004), but the vs-offline blocks improve (P2-3 vs offline .0398 vs .0406, PIMC-2 vs offline .0405 vs .0411,
+  pauper-offline .0445 vs .0501, −11%), as does the sampling arm (.0529 vs .0537).
+- Pick `model-e3` (still falling at the end of epoch 3).
+
+Land injection (P1's Burn mirror, hand hidden; share of positions whose value goes up (down) when the skipped
+Mountain is played):
+
+| checkpoint | 300-sim | 1000-sim |
+|---|---|---|
+| PIMC-2 e6 | 69% (25%) | 82% (12%) |
+| PIMC-3 e3 | 82% (13%) | 88% (9%) |
+| PIMC-3b e3-s20000 | 83% (12%) | 91% (6%) |
+| PIMC-3h e1 / e2 | 80% / 79% | 94% / 91% |
+| **PIMC-3h e3** (pick) | 73% (19%) | 85% (10%) |
+
+- Every recent value head prefers the land played in most positions; the heuristic targets don't add to it (PIMC-3h e3
+  is below PIMC-3b on this test). The rising land skips in play are not a value-head problem this test can see.
+
+Cost ≈ $8.80 (3.3 h at $2.69/h).
+
 ## Throughput sweep (Nov 28)
 
 P2-2 (`pauper-P2-2v2-gnn/P2-2/model-e6-s60000`, priority priors 1.5, target off, 300 sims) piloting Affinity vs the
