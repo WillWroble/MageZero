@@ -1107,6 +1107,23 @@ Pauper sets. Warm start from PIMC-2 `model-e6`, lr 3e-5 cosine to 1e-5, 3 epochs
 `--drop-player-names`, `--hide-opponent-hand`, `--val-every 20000` (`pauper-PIMC-3-gnn/PIMC-3`, RTX PRO 6000, launched
 Dec 5 00:01 UTC).
 
+1.16M training states, 18.1K steps per epoch (validation at each epoch's end only). Held-out value, state-weighted:
+
+| checkpoint | PIMC-2 vs PIMC-greedy | PIMC-2 self-play | PIMC-2 vs offline | greedy | P2-3 vs P2-1 | P2-3 self-play | P2-3 vs offline | sampling | pauper-offline | pauper-selfplay |
+|---|---|---|---|---|---|---|---|---|---|---|
+| PIMC-2 e6 (warm start) | | | | .0336 | .0329 | .0342 | .0413 | .0542 | .0508 | .0623 |
+| PIMC-3 e1 | .0355 | .0323 | .0423 | .0363 | .0358 | .0364 | .0435 | .0586 | .0521 | .0628 |
+| PIMC-3 e2 | .0348 | .0318 | .0424 | .0359 | .0350 | .0362 | .0435 | .0574 | .0531 | .0613 |
+| **PIMC-3 e3** (pick) | .0350 | .0318 | .0420 | .0361 | .0354 | .0362 | .0434 | .0590 | .0531 | .0623 |
+
+- Training only on the new games costs value on every older PIMC block: +.002 to +.0025 on P2-3's three batches and the
+  greedy arm, +.005 on the sampling arm, +.002 on pauper-offline (pauper-selfplay level). Some of it is PIMC-2 having
+  trained on those blocks' other 4/5, but the held-out fifth was never trained on by either model.
+- The new blocks' own held-out games flatten after epoch 2; pick `model-e3` (.0366 over the three, e2 .0367).
+- Not measured: PIMC-2 on the new blocks' held-out games, which would show how much PIMC-3 learned from them.
+
+Cost ≈ $4.20 (1.6 h at $2.69/h).
+
 ## Throughput sweep (Nov 28)
 
 P2-2 (`pauper-P2-2v2-gnn/P2-2/model-e6-s60000`, priority priors 1.5, target off, 300 sims) piloting Affinity vs the
