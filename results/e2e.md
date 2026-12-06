@@ -49,3 +49,10 @@ Conclusion: 4 JVMs x 8 threads (now the default in `configs/curriculum.yml`).
 `configs/run.yml`: 10 generations, 32 games per matchup (768 games per generation), 4 x 8, `buffer_max_gb` 45.
 Expected: ≈ 2.9 h of games per generation at 267 games/h plus training (minutes early, up to ≈ 45 min at gen 9),
 ≈ 32-36 h in all, ≈ $90-100 on one RTX PRO 6000. Run directory `/workspace/runs/pauper-e2e`.
+
+| gen | games | wall (games) | games/h | evals/s | A vs offline | A vs previous | A vs current | train | held-out value |
+|---|---|---|---|---|---|---|---|---|---|
+| 0 | 766/768 | 62 min | 737 | 8,360 | 52.3% | 38.4% | 46.3% | 7 min, 2.2 GB shards, 4.9 GB RSS | .067 → .055 (epoch 5) |
+
+Gen 0 is offline vs offline on every seat: its win rates reflect the drawn deck pairs only. 2 games lost to XMage
+engine errors.
