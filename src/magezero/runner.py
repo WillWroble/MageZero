@@ -378,6 +378,7 @@ def generate(gen: int, record: dict, settings: GenSettings, run: RunConfig, root
     finally:
         if monitor is not None:
             record.setdefault("throughput", []).append(monitor.stop())
+            save_state(root, state)
         for s in servers.values():
             stop_server(s)
         for port, log in logs.items():  # tails to the run, as the JVMs' (whose logs are counted by now)
