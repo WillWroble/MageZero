@@ -1252,8 +1252,7 @@ PIMC-3b 9.9% (16.3%).
 Cost ≈ $2.90 (3.3 pod-h).
 
 **PIMC-3h vs PIMC-3b, 8x8** (Dec 5-6; 50 games per matchup, same settings; PIMC-3h is player A and the row deck;
-`h2h-pimc3h-vs-pimc3b-8x8`; the CawGates and Wildfire mirrors from their `-h1` configs). The Wildfire mirror was still
-running at the time of writing (63 of 64 matchups):
+`h2h-pimc3h-vs-pimc3b-8x8`; the CawGates and Wildfire mirrors from their `-h1` configs):
 
 | PIMC-3h ↓ / PIMC-3b → | Affinity | Burn | CawGates | Elves | Faeries | Rally | Spy | Wildfire | mean |
 |---|---|---|---|---|---|---|---|---|---|
@@ -1264,9 +1263,9 @@ running at the time of writing (63 of 64 matchups):
 | **Faeries** | 42 | 40 | 22 | 26 | 46 | 12 | 40 | 44 | **34.0** |
 | **Rally** | 68 | 68 | 84 | 62 | 90 | 50 | 60 | 78 | **70.0** |
 | **Spy** | 48 | 34 | 52 | 48 | 60 | 40 | 54 | 36 | **46.5** |
-| **Wildfire** | 46 | 24 | 46 | 32 | 48 | 22 | 58 | · | **39.4** |
+| **Wildfire** | 46 | 24 | 46 | 32 | 48 | 22 | 58 | 38 | **39.2** |
 
-63 matchups, 3150 games: 48.6% ± 0.9; failed games 0.
+64 matchups, 3200 games: 48.4% ± 0.9; failed games 0.
 
 Land skips over the 8x8, each seat on its own shards (Pass top with a land play legal; decisions in brackets):
 
@@ -1279,16 +1278,16 @@ Land skips over the 8x8, each seat on its own shards (Pass top with a land play 
 | Faeries | 3.1% (1376) | 3.3% (1377) | 8.2% (2009) | 10.7% (2040) |
 | Rally | 5.2% (1571) | 6.8% (1635) | 11.2% (2276) | 13.3% (2322) |
 | Spy | 8.1% (1652) | 7.7% (1686) | 9.1% (2030) | 9.8% (2128) |
-| Wildfire | 5.7% (1382) | 5.5% (1360) | 10.4% (2060) | 8.5% (2059) |
-| **all decks** | 7.0% (13692) | 7.1% (13727) | 9.5% (18976) | 10.8% (19233) |
+| Wildfire | 6.1% (1578) | 6.0% (1569) | 11.5% (2378) | 11.0% (2420) |
+| **all decks** | 7.0% (13888) | 7.2% (13936) | 9.7% (19294) | 11.0% (19594) |
 
-- In play PIMC-3h is level with PIMC-3b or slightly behind (48.6% ± 0.9, ≈1.5 SE below even).
-- At < 3 lands the two skip equally (7.0% vs 7.1%); the 200-game Burn mirror's −3.5 points was mostly noise (Burn over
-  the 8x8: 7.0% vs 7.5%). At < 4 lands PIMC-3h skips 1.3 points less (9.5% vs 10.8%, ≈4 SE), lower on 6 of 8 decks.
+- In play PIMC-3h is level with PIMC-3b or slightly behind (48.4% ± 0.9, ≈1.8 SE below even).
+- At < 3 lands the two skip equally (7.0% vs 7.2%); the 200-game Burn mirror's −3.5 points was mostly noise (Burn over
+  the 8x8: 7.0% vs 7.5%). At < 4 lands PIMC-3h skips 1.3 points less (9.7% vs 11.0%, ≈4 SE), lower on 6 of 8 decks.
 - The heuristic targets give a small, real cut in later skipped land drops, not a large one. Elves skips 13-14% with
   both models, far above the other decks (perhaps creature-first lines rather than mistakes).
 
-Cost so far ≈ $28.50 (32.1 pod-h; the last pod still running).
+Cost ≈ $33.40 (37.5 pod-h; the Wildfire mirror alone took 5.5 h).
 
 ## Throughput sweep (Nov 28)
 
