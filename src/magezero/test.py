@@ -153,11 +153,11 @@ def merge(results) -> dict:
     return merged
 
 
-def report(result, vocab) -> float:
+def report(result, vocab) -> dict:
     """Prints per-head validation loss and accuracy, and the priority confusion matrix. Accuracy:
     the network's top-scored node among all nodes of the head's types (no legality mask) is one of
     MCTS's most visited; for priority, compared by ability name. Legal accuracy and mass: see
-    legal_stats. Returns the summed per-head losses."""
+    legal_stats. Returns the per-head losses."""
     stats, pairs, legal = result["stats"], result["pairs"], result["legal"]
     avg = averages(stats)
     avg_combined_loss = sum(avg.values())
@@ -190,7 +190,7 @@ def report(result, vocab) -> float:
             print(f"Test {name}_legal_accuracy={hits / n:.3f}  {name}_legal_mass={mass / n:.3f}  "
                   f"{name}_legal_kl={kl / n:.3f}")
 
-    return avg_combined_loss
+    return avg
 
 
 def shard_line(shard, result) -> str:
@@ -215,7 +215,7 @@ def val_loaders(val_shards, vocab, edge_vocab, hide_opponent_hand=False, td=None
 
 
 def validate_sets(model, loaders, vocab, edge_vocab, suffix="") -> dict:
-    """For each val set: one line per shard, then its full report. Returns val set name -> summed per-head losses."""
+    """For each val set: one line per shard, then its full report. Returns val set name -> per-head losses."""
     losses_by_set = {}
     for name, shard_loaders in loaders.items():
         print(f"Testing on {name}{suffix}")

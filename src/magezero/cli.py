@@ -2,7 +2,7 @@
 cli.py — `mz` command entry point.
 
 Commands:
-  mz train                          full curriculum pipeline (auto-resume)
+  mz train                          end-to-end RL loop (resumes a run's directory)
   mz batch [--config FILE]          single JVM launch via game.yml
   mz play  --deck X [--version N]   host a local AI player (stub)
   mz import <file>                  auto-detects .dck or .mz (.txt stubbed)
@@ -23,13 +23,13 @@ from magezero import runner
 
 def cmd_train(args: argparse.Namespace) -> None:
     run_cfg, cur_cfg = load_all(args.run)
-    runner.run_pipeline(run_cfg, cur_cfg, base_game_yml=args.game, resume=args.resume)
+    runner.run_pipeline(run_cfg, cur_cfg, args.game, args.root, Path(args.xmage), args.work)
 
 
 # ─── batch ───────────────────────────────────────────────────
 
 def cmd_batch(args: argparse.Namespace) -> None:
-    runner.launch_jvm(args.config)
+    runner.launch_jvm(Path(args.config), Path("xmage"))
 
 
 # ─── play ────────────────────────────────────────────────────
@@ -54,7 +54,8 @@ def cmd_play(args: argparse.Namespace) -> None:
     else:
         # start inference server
         print(f"[play] starting inference server for {deck} v{version}")
-        server = runner.start_server(deck, version, runner.PRIMARY_PORT, Path("."))
+        server = runner.start_server(Path("models") / deck / f"ver{version}", runner.PRIMARY_PORT,
+                                     Path(f"server_{runner.PRIMARY_PORT}.log"))
 
     try:
         # launch XMage server
@@ -129,10 +130,12 @@ def main() -> None:
     parser = argparse.ArgumentParser(prog="mz")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    p_train = sub.add_parser("train", help="full curriculum pipeline")
+    p_train = sub.add_parser("train", help="end-to-end RL loop")
     p_train.add_argument("--run", default="configs/run.yml")
     p_train.add_argument("--game", default="configs/game.yml")
-    p_train.add_argument("--resume", action="store_true", help="resume an active run without prompting")
+    p_train.add_argument("--root", help="the run's directory (default runs/<name>)")
+    p_train.add_argument("--xmage", default="xmage", help="the XMage distribution (lib, decks, config)")
+    p_train.add_argument("--work", help="local scratch: XMage copies, game logs, shards being written")
     p_train.set_defaults(func=cmd_train)
 
     p_batch = sub.add_parser("batch", help="single JVM launch")

@@ -133,7 +133,7 @@ def save_checkpoint(path, epoch, model, opt, vocab, edge_vocab, avg, hide_oppone
 def train_loop(out, epochs, steps, model, ds, val_sets, vocab, edge_vocab, hide_opponent_hand, lr=1e-4,
                val_every=None, only=None, start_epoch=0, opt_state=None, min_lr=None):
     """val_sets: test.val_loaders's name -> [(shard, DataLoader)], each validated after every epoch (per shard and as
-    a whole); the first picks best.pt.gz. With val_every, they're also validated every val_every steps, each time
+    a whole); the first's held-out value picks best.pt.gz. With val_every, they're also validated every val_every steps, each time
     saving model-e<epoch>-s<step>.pt.gz. only: "value" or "policy" trains only those losses (the others are still reported).
     start_epoch, opt_state: a resumed run's epochs so far (numbering continues after them) and optimizer state.
     min_lr: decay the learning rate from lr to min_lr over the run's steps, a resumed run's earlier epochs included (cosine)."""
@@ -201,7 +201,7 @@ def train_loop(out, epochs, steps, model, ds, val_sets, vocab, edge_vocab, hide_
               + (f"value_ce_loss={stats['value_ce'][0] / max(stats['value_ce'][1], 1):.4f}  " if "value_ce" in stats else "")
               + f"decision_states={decision_states(stats)}  steps={step}  lr={opt.param_groups[0]['lr']:.1e}  time={time.perf_counter() - start:.0f}s")
 
-        val_losses = list(test.validate_sets(model, val_sets, vocab, edge_vocab).values())
+        val_losses = [v["value"] for v in test.validate_sets(model, val_sets, vocab, edge_vocab).values()]
         if val_losses and val_losses[0] < best_val_loss:
             best_val_loss = val_losses[0]
             save_checkpoint(f"{out}/best.pt.gz", epoch, model, opt, vocab, edge_vocab, avg, hide_opponent_hand)

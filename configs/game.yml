@@ -1,15 +1,14 @@
-# game.yml — base XMage-side config. The runner mutates deck paths, output files,
-# prior flags, td_discount, prior_temperature, offline_mode, games, and ports
-# before each JVM launch. Everything else passes through untouched — edit freely.
+# game.yml — base XMage-side config. The runner sets deck paths, output files, offline_mode, priors,
+# prior_temperature, dirichlet_eps, selection temperature, td_discount, games, threads and ports before each JVM
+# launch. Everything else passes through untouched — edit freely.
 
 goes_first: random  # player_a | player_b | random
 game_mode: normal # normal, commander
 
 
 player_a:
-  deckPath: xmage/decks/UWTempo.dck
+  deckPath: decks/Pauper-Faeries.txt
   type: mcts
-  # output_file: set by runner
 
   priors:
     priority: false
@@ -19,33 +18,34 @@ player_a:
     prior_temperature: 1.5
     prior_bonus: 0.0
 
-
   noise:  # Dirichlet noise on the root's priors, once per search; dirichlet_eps 0 = none
     dirichlet_eps: 0.0
     dirichlet_alpha: 0.3
 
   selection:  # move choice: the most-visited move, or (sample) one drawn with probability proportional to visits^(1/temperature)
-    sample: false
+    sample: true
     temperature: 1.0
 
   mcts:
-    search_budget: 4000
-    timeout_ms: 4000
-    td_discount: 0.85
+    search_budget: 300
+    timeout_ms: 120000
+    td_discount: 0.92
     offline_mode: false
     prune_duplicate_states: true
+    max_pending: 8
+    c_puct: 1.0
+    pimc: true
 
   gameplay:
     mulligans_enabled: false
     manual_tapping: false
 
-  hidden_info:
-    see_opponent_hand: true
+  hiddenInfo:
+    see_opponent_hand: false
 
 player_b:
-  deckPath: xmage/decks/UWTempo.dck
+  deckPath: decks/Pauper-Faeries.txt
   type: mcts
-  # output_file: set by runner
 
   priors:
     priority: false
@@ -55,34 +55,36 @@ player_b:
     prior_temperature: 1.5
     prior_bonus: 0.0
 
-
   noise:  # Dirichlet noise on the root's priors, once per search; dirichlet_eps 0 = none
     dirichlet_eps: 0.0
     dirichlet_alpha: 0.3
 
   selection:  # move choice: the most-visited move, or (sample) one drawn with probability proportional to visits^(1/temperature)
-    sample: false
+    sample: true
     temperature: 1.0
 
   mcts:
-    search_budget: 4000
-    timeout_ms: 4000
-    td_discount: 0.85
+    search_budget: 300
+    timeout_ms: 120000
+    td_discount: 0.92
     offline_mode: false
     prune_duplicate_states: true
+    max_pending: 8
+    c_puct: 1.0
+    pimc: true
 
   gameplay:
     mulligans_enabled: false
     manual_tapping: false
 
-  hidden_info:
-    see_opponent_hand: true
+  hiddenInfo:
+    see_opponent_hand: false
 
 training:
-  games: 200
+  games: 32
   threads: 4
   max_turns: 50
-  max_minutes: 60
+  max_minutes: 120
 
 server:
   host: localhost
@@ -92,6 +94,6 @@ server:
 logging:
   sparse: false
   all_threads: true
-  log_feature_hash: true
+  log_feature_hash: false
   save_final_wr: true
   show_mcts_info: true
