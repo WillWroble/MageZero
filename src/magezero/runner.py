@@ -88,10 +88,12 @@ def save_state(root: Path, state: dict) -> None:
 # matchups
 
 def sample_matchups(run: RunConfig, gen: int) -> list[dict]:
-    """Each deck against each kind of opponent, with an independently drawn deck. Ordered in rounds that each hold
-    every deck once and mix the kinds, so the JVMs running at once share the servers evenly."""
+    """Each deck against each kind of opponent, with an independently drawn deck; the offline search plays mirrors, a
+    fixed yardstick across gens. Ordered in rounds that each hold every deck once and mix the kinds, so the JVMs
+    running at once share the servers evenly."""
     rng = random.Random(f"{run.seed}-{gen}")
-    draws = {(deck, kind): rng.choice(run.decks) for deck in run.decks for kind in run.opponents}
+    draws = {(deck, kind): deck if kind == "offline" else rng.choice(run.decks)
+             for deck in run.decks for kind in run.opponents}
     kinds = run.opponents
     order = [(deck, kinds[(i + r) % len(kinds)]) for r in range(len(kinds)) for i, deck in enumerate(run.decks)]
     return [{"name": f"{a}_vs_{draws[a, kind]}_{kind}", "a": a, "b": draws[a, kind], "kind": kind}
