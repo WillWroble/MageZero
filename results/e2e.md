@@ -53,7 +53,7 @@ Expected: ≈ 2.9 h of games per generation at 267 games/h plus training (minute
 | gen | games | wall (games) | games/h | evals/s | A vs offline | A vs previous | A vs current | train | held-out value |
 |---|---|---|---|---|---|---|---|---|---|
 | 0 | 766/768 | 62 min | 737 | 8,360 | 52.3% | 38.4% | 46.3% | 7 min, 2.2 GB shards, 4.9 GB RSS | .067 → .055 (epoch 5) |
-| 1 | 767/768 | 138 min | 334 | 3,820 | 67.5% | 77.3% | 46.9% | | |
+| 1 | 767/768 | 138 min | 334 | 3,820 | 67.5% | 77.3% | 46.9% | 8 min, 4.5 GB shards, 9.8 GB RSS | .049 (epoch 1-2 of 3) |
 
 Gen 0 is offline vs offline on every seat: its win rates reflect the drawn deck pairs only. 2 games lost to XMage
 engine errors.
