@@ -7,7 +7,7 @@ decks: [Pauper-Affinity, Pauper-Burn, Pauper-CawGates, Pauper-Elves, Pauper-Faer
 opponents: [offline, previous, current]  # offline search; the model before last; the latest model
 generations: 10
 games_per_matchup: 32
-buffer_max_gb: null       # drop the oldest generations while the buffer's shards exceed this (null = keep all)
+buffer_max_gb: 45         # drop the oldest generations while the buffer's shards exceed this (≈1.8x in RAM)
 heap_gb: 8                # per JVM
 seed: 0                   # matchup draws
 curriculum: configs/curriculum.yml

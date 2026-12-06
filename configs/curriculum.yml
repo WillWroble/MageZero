@@ -6,8 +6,8 @@ defaults:
   dirichlet_eps: 0.0                 # network seats' root noise (0 = none)
   sample_temperature_offline: 1.0    # move choice: visits^(1/T)
   sample_temperature_network: 0.5
-  jvms: 8
-  threads: 4                         # game threads per JVM
+  jvms: 4
+  threads: 8                         # game threads per JVM
   priors:
     binary: false
     priority: false

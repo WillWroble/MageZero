@@ -1,0 +1,51 @@
+# End-to-end RL loop (`end2end` branch)
+
+`mz train` / `src/magezero/runner.py`: one model for the 8 Pauper decks, trained on one pod. Model g is trained after
+generation g's games. In each generation, every deck takes player A once against each of three opponents, each with
+its own deck drawn independently: the offline search, model g-2 ("previous") and model g-1 ("current"). Player A is
+model g-1. Gen 0 is all offline. Then model g trains on every generation so far (warm start from model g-1).
+
+Settings (`configs/run.yml`, `curriculum.yml`, `game.yml`): PIMC-3h's net (P2 architecture) from random init
+(`embed_std` 0.02); `--p-heuristic 0.2`, `--drop-player-names`, `--hide-opponent-hand`, legal-only policy; every 5th
+game held out, the epoch with the lowest held-out value served. Model 0: 6 epochs, lr 1e-4 → 1e-5; later models:
+3 epochs, lr 3e-5 → 1e-5. Games: XMage `8557c141`, 300 sims, PIMC and the opponent's hand hidden on every seat
+(offline included), priority priors 1.5 on the network seats, target priors off, `prior_bonus` 0, no noise,
+`max_pending` 8, td 0.92; moves sampled from visits^(1/T), T = 0.5 on network seats and 1 on offline ones.
+
+Live metrics: `metrics.log` in the run directory (every minute: evals/s, games, each server's batches, GPU, load);
+per-generation throughput, win rates and training memory in `run.json`.
+
+## JVM layout sweep (Dec 6)
+
+Micro generations (`configs/sweep-run.yml`): gen 0 (24 matchups x 8 games, all offline, 8 JVMs x 4 threads) trained
+model 0 (2 epochs); then gen 1 (24 matchups x 8 games, model 0 on the network seats) once per layout, each on its own
+RTX PRO 6000 pod from the shared gen 0 (`runpod/e2e.sh FROM=e2e-sweep CURRICULUM=configs/sweep-<layout>.yml`; runs
+`/workspace/runs/e2e-sweep{,-8x4,-4x4,-4x8}`). Every pod: EPYC 9555 host, CPU quota 27.2 cores (`cpu.max`), 8 GB heap
+per JVM.
+
+| layout (JVMs x threads) | game threads | gen 1 wall | games/h | evals/s (mean) |
+|---|---|---|---|---|
+| 8 x 2 | 16 | > 65 min (2 long games left at 65 min) | ≈ 170 | ≈ 1,900 |
+| 8 x 4 | 32 | 55.6 min | 207 | 2,304 |
+| 4 x 4 | 16 | 50.4 min | 228 | 2,454 |
+| **4 x 8** | 32 | **43.0 min** | **267** | **3,061** |
+
+- Fewer JVMs with more threads each is faster: every JVM adds its own startup (card database build), GC and a tail of
+  long games. The last ~10 minutes of every layout ran with 1-2 JVMs left.
+- The inference server is far from saturated: 1-4 requests and 10-50 states per batch, < 20 ms queued, GPU 20-35%.
+  No change to the server's batching or waitress threads is needed at this scale.
+- Gen 0 (all offline, 8 x 4): ≈ 10,000 evals/s and ≈ 16 games/min; network seats cut that to ≈ 4.5 games/min.
+- One game of 192 failed at 4 x 8 (an XMage engine error in Spy vs Elves, not memory).
+- Model 0 (192 games, 31K decision states): 50 s for 2 epochs, held-out value .146 → .107; peak RSS 2.3 GB for 1.27
+  GB of shards.
+
+Cost ≈ $12 (≈ 4.5 pod-hours at $2.69/h, including a first gen-0 pod that stopped on a JHDF5 native-library race
+between JVMs starting together, fixed in `e791eb8`).
+
+Conclusion: 4 JVMs x 8 threads (now the default in `configs/curriculum.yml`).
+
+## Run 1: pauper-e2e (launched Dec 6)
+
+`configs/run.yml`: 10 generations, 32 games per matchup (768 games per generation), 4 x 8, `buffer_max_gb` 45.
+Expected: ≈ 2.9 h of games per generation at 267 games/h plus training (minutes early, up to ≈ 45 min at gen 9),
+≈ 32-36 h in all, ≈ $90-100 on one RTX PRO 6000. Run directory `/workspace/runs/pauper-e2e`.
