@@ -25,7 +25,7 @@ per JVM.
 
 | layout (JVMs x threads) | game threads | gen 1 wall | games/h | evals/s (mean) |
 |---|---|---|---|---|
-| 8 x 2 | 16 | > 65 min (2 long games left at 65 min) | ≈ 170 | ≈ 1,900 |
+| 8 x 2 | 16 | 71.4 min | 161 | 1,739 |
 | 8 x 4 | 32 | 55.6 min | 207 | 2,304 |
 | 4 x 4 | 16 | 50.4 min | 228 | 2,454 |
 | **4 x 8** | 32 | **43.0 min** | **267** | **3,061** |
