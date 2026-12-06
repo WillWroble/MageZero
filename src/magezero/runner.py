@@ -200,7 +200,10 @@ def make_lanes(xmage: Path, work: Path, n: int) -> Queue:
 def launch_jvm(game_yml: Path, xmage: Path, log_path: Optional[Path] = None, heap_gb: int = 8) -> None:
     print(f"[jvm] launching with {game_yml}")
     jar = next((xmage / "lib").glob("mage-magezero-*.jar")).relative_to(xmage)
-    cmd = ["java", "-Xms2g", f"-Xmx{heap_gb}g", "-XX:+UseParallelGC", "--add-opens=java.base/java.lang=ALL-UNNAMED",
+    tmp = xmage / "tmp"  # JHDF5 unpacks its native library there: JVMs starting together in one tmpdir collide
+    tmp.mkdir(exist_ok=True)
+    cmd = ["java", "-Xms2g", f"-Xmx{heap_gb}g", f"-Djava.io.tmpdir={tmp.resolve()}", "-XX:+UseParallelGC",
+           "--add-opens=java.base/java.lang=ALL-UNNAMED",
            "-Dlog4j.configuration=file:config/log4j.properties", "-jar", str(jar), str(Path(game_yml).resolve())]
     if log_path is None:
         subprocess.run(cmd, cwd=xmage, check=True)
