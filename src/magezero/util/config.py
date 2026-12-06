@@ -162,7 +162,8 @@ def resolve_gen(curriculum: CurriculumConfig, gen: int) -> GenSettings:
 
 # ── convenience ──────────────────────────────────────────────
 
-def load_all(run_path: str = "configs/run.yml") -> tuple[RunConfig, CurriculumConfig]:
+def load_all(run_path: str = "configs/run.yml", curriculum_path: str = None) -> tuple[RunConfig, CurriculumConfig]:
     run = load_run(run_path)
+    run.curriculum_path = curriculum_path or run.curriculum_path
     curriculum = load_curriculum(run.curriculum_path)
     return run, curriculum

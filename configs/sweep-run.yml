@@ -1,16 +1,16 @@
-# sweep-run.yml — micro generations of run.yml for the throughput sweep: gen 0 trains a small model, gens 1-4 each
-# run one JVM layout (sweep-curriculum.yml); compare their evals/s in metrics.log and run.json.
+# sweep-run.yml — micro generations of run.yml for the throughput sweep: gen 0 trains a small model, gen 1 runs one
+# JVM layout (configs/sweep-<jvms>x<threads>.yml; one pod each, runpod/e2e.sh FROM= CURRICULUM=); compare metrics.log.
 
 name: e2e-sweep
 decks: [Pauper-Affinity, Pauper-Burn, Pauper-CawGates, Pauper-Elves, Pauper-Faeries, Pauper-Rally, Pauper-Spy,
         Pauper-Wildfire]
 opponents: [offline, previous, current]  # offline search; the model before last; the latest model
-generations: 5
+generations: 2
 games_per_matchup: 8
 buffer_max_gb: null       # drop the oldest generations while the buffer's shards exceed this (null = keep all)
 heap_gb: 8                # per JVM
 seed: 0                   # matchup draws
-curriculum: configs/sweep-curriculum.yml
+curriculum: configs/sweep-8x2.yml
 
 training:
   # PIMC-3h's net (the P2 architecture) from random init, small embedding init

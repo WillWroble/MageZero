@@ -1,4 +1,4 @@
-# sweep-curriculum.yml — curriculum.yml with one JVM layout per generation (max_pending 8 in game.yml)
+# sweep-4x4.yml — curriculum.yml at 4 JVMs x 4 threads, for one sweep layout on its own pod (runpod/e2e.sh FROM=e2e-sweep)
 
 defaults:
   td_discount: 0.92
@@ -6,7 +6,7 @@ defaults:
   dirichlet_eps: 0.0                 # network seats' root noise (0 = none)
   sample_temperature_offline: 1.0    # move choice: visits^(1/T)
   sample_temperature_network: 0.5
-  jvms: 8
+  jvms: 4
   threads: 4                         # game threads per JVM
   priors:
     binary: false
@@ -22,8 +22,4 @@ prior_schedule:
   opponent: null
 
 # sparse per-gen overrides of the defaults — unset fields inherit the previous gen's value
-schedule:
-  - {gen: 1, jvms: 8, threads: 2}
-  - {gen: 2, jvms: 8, threads: 4}
-  - {gen: 3, jvms: 4, threads: 4}
-  - {gen: 4, jvms: 4, threads: 8}
+schedule: []

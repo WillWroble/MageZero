@@ -477,6 +477,7 @@ if __name__ == "__main__":
     parser.add_argument("--root", help="the run's directory (default runs/<name>)")
     parser.add_argument("--xmage", default="xmage", help="the XMage distribution (lib, decks, config)")
     parser.add_argument("--work", help="local scratch: XMage copies, game logs, shards being written")
+    parser.add_argument("--curriculum", help="use this curriculum instead of the run's")
     args = parser.parse_args()
-    run_cfg, cur_cfg = load_all(args.run)
+    run_cfg, cur_cfg = load_all(args.run, args.curriculum)
     run_pipeline(run_cfg, cur_cfg, args.game, args.root, Path(args.xmage), args.work)
