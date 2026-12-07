@@ -77,3 +77,28 @@ check `cpu.txt` after every launch.
 
 Before gen 8 the pod was restarted in place on the new code (RunPod `podEditJob` with a new startup script): same
 machine and CPU quota, no new host lottery; model 7 retrained from the start.
+
+### Land skips (Burn, gens 0-8)
+
+`util/land_pass.py` over every Burn shard of the run, each seat's own shard (Pass the most-visited move with a land
+play legal, in Burn's own main phase, at < 3 own lands; < 4 in brackets; states in brackets after). "Network" is any
+seat a model played, "offline" the offline search's seat. Gen 8: the 14 matchups done before the pod was deleted.
+
+| gen | network: < 3 lands | < 4 | offline: < 3 lands | < 4 |
+|---|---|---|---|---|
+| 0 | | | 13.5% (1383) | 14.7% |
+| 1 | 11.3% (788) | 12.5% | 15.0% (394) | 15.3% |
+| 2 | 9.8% (858) | 13.2% | 19.2% (203) | 19.0% |
+| 3 | 9.2% (836) | 10.2% | 6.1% (132) | 5.1% |
+| 4 | 6.9% (867) | 9.5% | 3.0% (133) | 2.7% |
+| 5 | 11.4% (906) | 13.7% | 10.5% (190) | 12.1% |
+| 6 | 11.8% (863) | 13.0% | 13.7% (226) | 13.8% |
+| 7 | 7.1% (787) | 9.8% | 11.8% (204) | 12.6% |
+| 8 | 8.5% (633) | 10.1% | | |
+
+- No creep: the network seats stay at 7-12% (< 3 lands) with no trend, at or below the offline search's own rate
+  (13.5% at gen 0, 3-19% after on far fewer states). The P-line rose by generation (P2-1 ≈5%, P2-2 ≈9%, P2-3 ≈13%),
+  as did PIMC-greedy 2-4% → PIMC-2 8.8% → PIMC-3 10.2%.
+- Not the same measurement as those head-to-heads: these games sample moves (τ 0.5 on network seats, 1 on offline),
+  against mixed opponents, and count every decision with the hand hidden. At ≈800 states per gen, one standard error
+  is ≈1 point.
