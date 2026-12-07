@@ -4,12 +4,13 @@ runner.py — the end-to-end RL loop (`mz train`).
 Model g is trained after generation g's games. For each generation g:
   1. Matchups: every deck in run.yml's `decks` takes player A once against each kind of opponent in `opponents`,
      each with its own deck drawn independently from the same pool:
-       offline   the offline search
+       offline   the offline search, in mirrors
+       fixed     model `fixed_model`, in mirrors (the offline search until it exists)
        previous  model g-2 (the offline search until it exists)
        current   model g-1 (the offline search at gen 0)
      Player A is model g-1 (the offline search at gen 0).
   2. Games: the matchups run on `jvms` JVMs at once, each in its own XMage copy with `threads` game threads, against
-     the model servers (model g-1 on 50052, model g-2 on 50053). A matchup's shards move to data/gen<g>/ when its
+     the model servers (model g-1 on 50052, model g-2 on 50053, the fixed model on 50054). A matchup's shards move to data/gen<g>/ when its
      JVM finishes. metrics.log gets evaluations/s, games and each server's batching every minute.
   3. Training: model g from random init (g = 0) or warm-started from model g-1, on every generation's games (the
      oldest dropped while the buffer exceeds buffer_max_gb), every `holdout`-th game held out. models/gen<g>/
@@ -42,6 +43,8 @@ from magezero.util.config import CurriculumConfig, GenSettings, RunConfig, load_
 
 PRIMARY_PORT = 50052
 OPPONENT_PORT = 50053
+FIXED_PORT = 50054
+MIRRORED = {"offline", "fixed"}  # the yardsticks: the same matchups every gen
 SRC = Path(__file__).resolve().parent
 PYTHON = sys.executable
 DECKS_DIR = Path("xmage/decks")
@@ -88,11 +91,11 @@ def save_state(root: Path, state: dict) -> None:
 # matchups
 
 def sample_matchups(run: RunConfig, gen: int) -> list[dict]:
-    """Each deck against each kind of opponent, with an independently drawn deck; the offline search plays mirrors, a
-    fixed yardstick across gens. Ordered in rounds that each hold every deck once and mix the kinds, so the JVMs
+    """Each deck against each kind of opponent, with an independently drawn deck; the yardsticks (MIRRORED) play
+    mirrors. Ordered in rounds that each hold every deck once and mix the kinds, so the JVMs
     running at once share the servers evenly."""
     rng = random.Random(f"{run.seed}-{gen}")
-    draws = {(deck, kind): deck if kind == "offline" else rng.choice(run.decks)
+    draws = {(deck, kind): deck if kind in MIRRORED else rng.choice(run.decks)
              for deck in run.decks for kind in run.opponents}
     kinds = run.opponents
     order = [(deck, kinds[(i + r) % len(kinds)]) for r in range(len(kinds)) for i, deck in enumerate(run.decks)]
@@ -100,11 +103,12 @@ def sample_matchups(run: RunConfig, gen: int) -> list[dict]:
             for a, kind in order]
 
 
-def ports(gen: int, kind: str) -> tuple[Optional[int], Optional[int]]:
+def ports(gen: int, kind: str, fixed_model: Optional[int] = None) -> tuple[Optional[int], Optional[int]]:
     """Player A's and player B's model server, None for the offline search."""
     current = PRIMARY_PORT if gen >= 1 else None
     previous = OPPONENT_PORT if gen >= 2 else None
-    return current, {"offline": None, "previous": previous, "current": current}[kind]
+    fixed = FIXED_PORT if fixed_model is not None and gen > fixed_model else None
+    return current, {"offline": None, "previous": previous, "current": current, "fixed": fixed}[kind]
 
 
 def deck_path(xmage: Path, deck: str) -> str:
@@ -122,7 +126,7 @@ def build_game_yml(base_path: str, settings: GenSettings, run: RunConfig, xmage:
     with open(base_path) as f:
         cfg = yaml.safe_load(f)
 
-    port_a, port_b = ports(gen, matchup["kind"])
+    port_a, port_b = ports(gen, matchup["kind"], run.fixed_model)
     for key, deck, port, out in (("player_a", matchup["a"], port_a, out_a), ("player_b", matchup["b"], port_b, out_b)):
         p = cfg[key]
         p["deckPath"] = deck_path(xmage, deck)
@@ -355,8 +359,8 @@ def generate(gen: int, record: dict, settings: GenSettings, run: RunConfig, root
     servers, logs, failed = {}, {}, []
     monitor = None
     try:
-        for port, model in ((PRIMARY_PORT, gen - 1), (OPPONENT_PORT, gen - 2)):
-            if model >= 0 and any(port in ports(gen, m["kind"]) for m in todo):
+        for port, model in ((PRIMARY_PORT, gen - 1), (OPPONENT_PORT, gen - 2), (FIXED_PORT, run.fixed_model)):
+            if any(port in ports(gen, m["kind"], run.fixed_model) for m in todo):
                 logs[port] = work / "logs" / f"server_{port}_gen{gen}.log"
                 servers[port] = start_server(root / "models" / f"gen{model}", port, logs[port])
         lanes = make_lanes(xmage, work, settings.jvms)

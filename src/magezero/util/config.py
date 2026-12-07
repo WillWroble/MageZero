@@ -6,7 +6,7 @@ from typing import Optional
 import yaml
 
 
-OPPONENTS = {"offline", "previous", "current"}
+OPPONENTS = {"offline", "fixed", "previous", "current"}
 
 
 # ── dataclasses ──────────────────────────────────────────────
@@ -38,6 +38,7 @@ class RunConfig:
     training: Training
     curriculum_path: str
     buffer_max_gb: Optional[float] = None
+    fixed_model: Optional[int] = None  # the `fixed` opponent's model
     heap_gb: int = 8
     seed: int = 0
 
@@ -102,6 +103,8 @@ def load_run(path: str = "configs/run.yml") -> RunConfig:
     unknown = set(raw["opponents"]) - OPPONENTS
     if unknown:
         raise ValueError(f"Invalid opponents {sorted(unknown)}, must be some of {sorted(OPPONENTS)}")
+    if "fixed" in raw["opponents"] and raw.get("fixed_model") is None:
+        raise ValueError("the fixed opponent needs fixed_model")
 
     t = raw["training"]
     training = Training(arch=t["arch"], scratch=Recipe(**t["scratch"]), warm=Recipe(**t["warm"]),
@@ -116,6 +119,7 @@ def load_run(path: str = "configs/run.yml") -> RunConfig:
         training=training,
         curriculum_path=raw.get("curriculum", "configs/curriculum.yml"),
         buffer_max_gb=raw.get("buffer_max_gb"),
+        fixed_model=raw.get("fixed_model"),
         heap_gb=raw.get("heap_gb", 8),
         seed=raw.get("seed", 0),
     )

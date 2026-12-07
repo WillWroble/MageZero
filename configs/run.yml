@@ -4,7 +4,8 @@
 name: pauper-e2e
 decks: [Pauper-Affinity, Pauper-Burn, Pauper-CawGates, Pauper-Elves, Pauper-Faeries, Pauper-Rally, Pauper-Spy,
         Pauper-Wildfire]
-opponents: [offline, previous, current]  # offline search; the model before last; the latest model
+opponents: [fixed, previous, current]  # fixed_model in mirrors; the model before last; the latest model
+fixed_model: 2            # the yardstick (until gen 7: the offline search, in mirrors)
 generations: 10
 games_per_matchup: 32
 buffer_max_gb: 45         # drop the oldest generations while the buffer's shards exceed this (≈1.8x in RAM)
