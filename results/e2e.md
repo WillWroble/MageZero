@@ -62,6 +62,7 @@ Expected: ≈ 2.9 h of games per generation at 267 games/h plus training (minute
 | 6 | 768/768 | 166 min | 278 | 2,935 | 78.5% | 47.3% | 50.8% | | |
 | 7 | 768/768 | 164 min | 280 | 3,048 | 84.4% | 53.1% | 48.4% | 41 min, 17.9 GB shards, 42.0 GB RSS | |
 | *from gen 8 the yardstick is model 2 in mirrors (`fixed_model`, `45b55e8`), replacing the offline search* |||||||||
+| 8 | 768/768 | ≈ 5.6 h (≈ 3.3 h before the pod was deleted + 137 min resumed) | 140 (resumed part) | 1,744 | 56.6% (vs model 2) | 52.7% | 43.8% | | |
 
 Gen 0 is offline vs offline on every seat: its win rates reflect the drawn deck pairs only. 2 games lost to XMage
 engine errors.
@@ -77,6 +78,13 @@ check `cpu.txt` after every launch.
 
 Before gen 8 the pod was restarted in place on the new code (RunPod `podEditJob` with a new startup script): same
 machine and CPU quota, no new host lottery; model 7 retrained from the start.
+
+Gen 8 (model 7 vs model 2, mirrors), wins out of 32: Affinity 25, Burn 21, CawGates 14, Elves 19, Faeries 18,
+Rally 20, Spy 16, Wildfire 12. Games run about half as fast as with the offline yardstick: both seats of the mirrors
+now call the GPU, and three servers share it. At ≈ 8 AM EST Dec 7 the RunPod balance ran out and RunPod deleted the
+run pod and the files pod; the network volume kept the state. After a top-up the run resumed on a new pod
+(`aw3gr6vv5a70pg`, 27.2 cores, serving its own files on :8000): 14 of 24 matchups were done, the other 10 were
+replayed (≈ 76 finished games lost).
 
 ### Land skips (Burn, gens 0-8)
 
