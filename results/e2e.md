@@ -102,3 +102,26 @@ seat a model played, "offline" the offline search's seat. Gen 8: the 14 matchups
 - Not the same measurement as those head-to-heads: these games sample moves (τ 0.5 on network seats, 1 on offline),
   against mixed opponents, and count every decision with the hand hidden. At ≈800 states per gen, one standard error
   is ≈1 point.
+
+### Policy target entropy (gens 0-8)
+
+Entropy of the search's visit distribution, the stored policy target, over every player A shard plus Burn's player
+B shards. Decisions with 2+ candidates; mean entropy in nats, the same over log(candidates), and the top move's share
+of visits. Gen 0 is the offline search; later rows are model-played seats only.
+
+| gen | priority states | entropy | / log n | top share | target states | entropy | / log n | top share |
+|---|---|---|---|---|---|---|---|---|
+| 0 | 40,992 | .782 | .837 | .616 | 28,839 | .845 | .846 | .589 |
+| 1 | 42,186 | .800 | .840 | .608 | 27,719 | .890 | .908 | .543 |
+| 2 | 44,111 | .809 | .838 | .605 | 30,397 | .908 | .910 | .535 |
+| 3 | 43,466 | .795 | .825 | .615 | 27,797 | .896 | .908 | .543 |
+| 4 | 41,870 | .790 | .818 | .619 | 27,165 | .925 | .901 | .541 |
+| 5 | 40,892 | .777 | .812 | .625 | 27,041 | .888 | .898 | .552 |
+| 6 | 40,150 | .780 | .812 | .623 | 26,123 | .902 | .897 | .549 |
+| 7 | 42,077 | .770 | .805 | .629 | 26,435 | .881 | .895 | .553 |
+| 8 | 38,944 | .781 | .807 | .625 | 24,576 | .896 | .893 | .553 |
+
+- Priority sharpens slowly: from gen 2 the top move's share rises .605 → .625-.629 and the normalised entropy falls
+  .838 → .805. Targets are flatter than the offline search's from gen 1 on (.91 vs .85) and stay there.
+- Both stay close to uniform (80-90% of the maximum entropy): 300 visits spread over few candidates. This is the
+  search's output, not the network's own prior.
