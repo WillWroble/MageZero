@@ -60,6 +60,8 @@ Expected: ≈ 2.9 h of games per generation at 267 games/h plus training (minute
 | *from gen 5 the offline search plays mirrors (`5c37281`): vs-offline is the 8 mirrors, the same every gen* |||||||||
 | 5 | 768/768 | 113 min on the last pod (+ 2.4 h on a half-quota pod) | 289 | 3,105 | 79.7% | 51.2% | 46.1% | 31 min, 13.7 GB shards, 32.7 GB RSS | .047 (epoch 2-3) |
 | 6 | 768/768 | 166 min | 278 | 2,935 | 78.5% | 47.3% | 50.8% | | |
+| 7 | 768/768 | 164 min | 280 | 3,048 | 84.4% | 53.1% | 48.4% | | |
+| *from gen 8 the yardstick is model 2 in mirrors (`fixed_model`, `45b55e8`), replacing the offline search* |||||||||
 
 Gen 0 is offline vs offline on every seat: its win rates reflect the drawn deck pairs only. 2 games lost to XMage
 engine errors.
@@ -68,6 +70,10 @@ are offline. The offline seats sample at T = 1, the network ones at T = 0.5, whi
 
 Gen 5 (first mirror gen), model 4 vs the offline search, wins out of 32: Affinity 29, Burn 27, CawGates 27, Elves 24,
 Faeries 27, Rally 26, Spy 23, Wildfire 21. Gen 6 (model 5): Affinity 25, Burn 22, CawGates 29, Elves 25,
-Faeries 25, Rally 25, Spy 25, Wildfire 25. Gen 5's games started on a pod with half the usual CPU quota (13.6 cores);
+Faeries 25, Rally 25, Spy 25, Wildfire 25. Gen 7 (model 6): Affinity 28, Burn 26, CawGates 29, Elves 29,
+Faeries 26, Rally 26, Spy 24, Wildfire 28. Gen 5's games started on a pod with half the usual CPU quota (13.6 cores);
 it was relaunched after 2.4 h (7 of 24 matchups done) on a 27.2-core host. RunPod doesn't let us choose the host:
 check `cpu.txt` after every launch.
+
+Before gen 8 the pod was restarted in place on the new code (RunPod `podEditJob` with a new startup script): same
+machine and CPU quota, no new host lottery; model 7 retrained from the start.
