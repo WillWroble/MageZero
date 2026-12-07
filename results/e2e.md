@@ -58,7 +58,7 @@ Expected: ≈ 2.9 h of games per generation at 267 games/h plus training (minute
 | 3 | 768/768 | 188 min | 245 | 2,868 | 76.2% | 50.4% | 47.7% | 15 min, 9.3 GB shards, 21.7 GB RSS | .047 (epoch 3) |
 | 4 | 768/768 | 187 min | 246 | 2,786 | 81.2% | 44.9% | 53.9% | | |
 | *from gen 5 the offline search plays mirrors (`5c37281`): vs-offline is the 8 mirrors, the same every gen* |||||||||
-| 5 | 768/768 | 113 min on the last pod (+ 2.4 h on a half-quota pod) | 289 | 3,105 | 79.7% | 51.2% | 46.1% | | |
+| 5 | 768/768 | 113 min on the last pod (+ 2.4 h on a half-quota pod) | 289 | 3,105 | 79.7% | 51.2% | 46.1% | 31 min, 13.7 GB shards, 32.7 GB RSS | .047 (epoch 2-3) |
 
 Gen 0 is offline vs offline on every seat: its win rates reflect the drawn deck pairs only. 2 games lost to XMage
 engine errors.
