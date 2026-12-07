@@ -58,8 +58,14 @@ Expected: ≈ 2.9 h of games per generation at 267 games/h plus training (minute
 | 3 | 768/768 | 188 min | 245 | 2,868 | 76.2% | 50.4% | 47.7% | 15 min, 9.3 GB shards, 21.7 GB RSS | .047 (epoch 3) |
 | 4 | 768/768 | 187 min | 246 | 2,786 | 81.2% | 44.9% | 53.9% | | |
 | *from gen 5 the offline search plays mirrors (`5c37281`): vs-offline is the 8 mirrors, the same every gen* |||||||||
+| 5 | 768/768 | 113 min on the last pod (+ 2.4 h on a half-quota pod) | 289 | 3,105 | 79.7% | 51.2% | 46.1% | | |
 
 Gen 0 is offline vs offline on every seat: its win rates reflect the drawn deck pairs only. 2 games lost to XMage
 engine errors.
 Gen 1: model 0 is player A; "previous" is still the offline search (no model 2 gens back yet), so 2 of 3 opponents
 are offline. The offline seats sample at T = 1, the network ones at T = 0.5, which accounts for part of the gap.
+
+Gen 5 (first mirror gen), model 4 vs the offline search, wins out of 32: Affinity 29, Burn 27, CawGates 27, Elves 24,
+Faeries 27, Rally 26, Spy 23, Wildfire 21. Gen 5's games started on a pod with half the usual CPU quota (13.6 cores);
+it was relaunched after 2.4 h (7 of 24 matchups done) on a 27.2-core host. RunPod doesn't let us choose the host:
+check `cpu.txt` after every launch.
