@@ -63,7 +63,7 @@ Expected: ≈ 2.9 h of games per generation at 267 games/h plus training (minute
 | 7 | 768/768 | 164 min | 280 | 3,048 | 84.4% | 53.1% | 48.4% | 41 min, 17.9 GB shards, 42.0 GB RSS | |
 | *from gen 8 the yardstick is model 2 in mirrors (`fixed_model`, `45b55e8`), replacing the offline search* |||||||||
 | 8 | 768/768 | ≈ 5.6 h (≈ 3.3 h before the pod was deleted + 137 min resumed) | 140 (resumed part) | 1,744 | 56.6% (vs model 2) | 52.7% | 43.8% | 38 min (3 × 500 s plus validation) | .047 (epoch 2-3) |
-| 9 | 767/768 | 293 min | 157 | 1,933 | 59.0% (vs model 2) | 50.6% | 49.2% | | |
+| 9 | 767/768 | 293 min | 157 | 1,933 | 59.0% (vs model 2) | 50.6% | 49.2% | 46 min, 22.8 GB shards, 53.7 GB RSS | .046 (epoch 2) |
 
 Gen 0 is offline vs offline on every seat: its win rates reflect the drawn deck pairs only. 2 games lost to XMage
 engine errors.
@@ -142,8 +142,11 @@ of visits. Gen 0 is the offline search; later rows are model-played seats only.
 ### End of run 1 and cost
 
 The pod (`aw3gr6vv5a70pg`) was gone by 9:20 PM EST Dec 7, well before its 14 h cap, so it terminated itself after
-the script ended; model 9's training and `completed_at` are on the network volume, not yet read.
+the script ended: `completed_at` 8:14 PM EST Dec 7, model 9 trained.
 
 Pod time at $2.69/h: `4uaagn9hdog7qa` ≈ 13.8 h, `lcn99bzobaz9wp` (half quota) ≈ 2.4 h, `8yfad7rxumul3i` ≈ 12.3 h
 (until RunPod deleted it at the empty balance), `aw3gr6vv5a70pg` ≈ 8.7 h: ≈ 37 h, **≈ $100** (sweep not included),
 against the ≈ $90-100 expected. Gens 8-9 cost about twice the earlier gens (model-vs-model mirrors).
+
+Extended by 2 generations (`9e6f132`, `generations: 12`) on Dec 8: pod `hdkvm3mgl4p0nv` (27.2 cores), gen 10
+started ≈ 8:50 AM EST with model 9 as player A, model 8 previous, model 2 fixed. Expected ≈ 11.5 h, ≈ $31.
