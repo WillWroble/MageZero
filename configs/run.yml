@@ -6,7 +6,7 @@ decks: [Pauper-Affinity, Pauper-Burn, Pauper-CawGates, Pauper-Elves, Pauper-Faer
         Pauper-Wildfire]
 opponents: [fixed, previous, current]  # fixed_model in mirrors; the model before last; the latest model
 fixed_model: 2            # the yardstick (until gen 7: the offline search, in mirrors)
-generations: 10
+generations: 12           # run 1 ended at 10 (Dec 7); extended by 2
 games_per_matchup: 32
 buffer_max_gb: 45         # drop the oldest generations while the buffer's shards exceed this (≈1.8x in RAM)
 heap_gb: 8                # per JVM
