@@ -138,3 +138,12 @@ of visits. Gen 0 is the offline search; later rows are model-played seats only.
   .838 → .805. Targets are flatter than the offline search's from gen 1 on (.91 vs .85) and stay there.
 - Both stay close to uniform (80-90% of the maximum entropy): 300 visits spread over few candidates. This is the
   search's output, not the network's own prior.
+
+### End of run 1 and cost
+
+The pod (`aw3gr6vv5a70pg`) was gone by 9:20 PM EST Dec 7, well before its 14 h cap, so it terminated itself after
+the script ended; model 9's training and `completed_at` are on the network volume, not yet read.
+
+Pod time at $2.69/h: `4uaagn9hdog7qa` ≈ 13.8 h, `lcn99bzobaz9wp` (half quota) ≈ 2.4 h, `8yfad7rxumul3i` ≈ 12.3 h
+(until RunPod deleted it at the empty balance), `aw3gr6vv5a70pg` ≈ 8.7 h: ≈ 37 h, **≈ $100** (sweep not included),
+against the ≈ $90-100 expected. Gens 8-9 cost about twice the earlier gens (model-vs-model mirrors).
