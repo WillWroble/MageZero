@@ -90,11 +90,11 @@ replayed (≈ 76 finished games lost).
 Gen 9 (model 8 vs model 2, mirrors), wins out of 32: Affinity 19, Burn 20, CawGates 26, Elves 16, Faeries 19,
 Rally 14, Spy 18, Wildfire 19.
 
-### Land skips (Burn, gens 0-8)
+### Land skips (Burn, gens 0-9)
 
 `util/land_pass.py` over every Burn shard of the run, each seat's own shard (Pass the most-visited move with a land
 play legal, in Burn's own main phase, at < 3 own lands; < 4 in brackets; states in brackets after). "Network" is any
-seat a model played, "offline" the offline search's seat. Gen 8: the 14 matchups done before the pod was deleted.
+seat a model played, "offline" the offline search's seat (none from gen 8).
 
 | gen | network: < 3 lands | < 4 | offline: < 3 lands | < 4 |
 |---|---|---|---|---|
@@ -106,7 +106,8 @@ seat a model played, "offline" the offline search's seat. Gen 8: the 14 matchups
 | 5 | 11.4% (906) | 13.7% | 10.5% (190) | 12.1% |
 | 6 | 11.8% (863) | 13.0% | 13.7% (226) | 13.8% |
 | 7 | 7.1% (787) | 9.8% | 11.8% (204) | 12.6% |
-| 8 | 8.5% (633) | 10.1% | | |
+| 8 | 9.0% (982) | 10.3% | | |
+| 9 | 8.1% (955) | 10.1% | | |
 
 - No creep: the network seats stay at 7-12% (< 3 lands) with no trend, at or below the offline search's own rate
   (13.5% at gen 0, 3-19% after on far fewer states). The P-line rose by generation (P2-1 ≈5%, P2-2 ≈9%, P2-3 ≈13%),
