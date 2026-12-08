@@ -64,6 +64,7 @@ Expected: ≈ 2.9 h of games per generation at 267 games/h plus training (minute
 | *from gen 8 the yardstick is model 2 in mirrors (`fixed_model`, `45b55e8`), replacing the offline search* |||||||||
 | 8 | 768/768 | ≈ 5.6 h (≈ 3.3 h before the pod was deleted + 137 min resumed) | 140 (resumed part) | 1,744 | 56.6% (vs model 2) | 52.7% | 43.8% | 38 min (3 × 500 s plus validation) | .047 (epoch 2-3) |
 | 9 | 767/768 | 293 min | 157 | 1,933 | 59.0% (vs model 2) | 50.6% | 49.2% | 46 min, 22.8 GB shards, 53.7 GB RSS | .046 (epoch 2) |
+| 10 | 768/768 | 292 min | 158 | 1,967 | 61.3% (vs model 2) | 45.3% | 53.1% | running | |
 
 Gen 0 is offline vs offline on every seat: its win rates reflect the drawn deck pairs only. 2 games lost to XMage
 engine errors.
@@ -89,6 +90,9 @@ replayed (≈ 76 finished games lost).
 
 Gen 9 (model 8 vs model 2, mirrors), wins out of 32: Affinity 19, Burn 20, CawGates 26, Elves 16, Faeries 19,
 Rally 14, Spy 18, Wildfire 19.
+
+Gen 10 (model 9 vs model 2, mirrors), wins out of 32: Affinity 17, Burn 17, CawGates 24, Elves 19, Faeries 20,
+Rally 17, Spy 22, Wildfire 21.
 
 ### Land skips (Burn, gens 0-9)
 
