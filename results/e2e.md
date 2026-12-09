@@ -65,7 +65,7 @@ Expected: ≈ 2.9 h of games per generation at 267 games/h plus training (minute
 | 8 | 768/768 | ≈ 5.6 h (≈ 3.3 h before the pod was deleted + 137 min resumed) | 140 (resumed part) | 1,744 | 56.6% (vs model 2) | 52.7% | 43.8% | 38 min (3 × 500 s plus validation) | .047 (epoch 2-3) |
 | 9 | 767/768 | 293 min | 157 | 1,933 | 59.0% (vs model 2) | 50.6% | 49.2% | 46 min, 22.8 GB shards, 53.7 GB RSS | .046 (epoch 2) |
 | 10 | 768/768 | 292 min | 158 | 1,967 | 61.3% (vs model 2) | 45.3% | 53.1% | 59 min, 25.1 GB shards, 59.4 GB RSS | .046 (epoch 2-3) |
-| 11 | 768/768 | 264 min | 174 | 2,095 | 57.0% (vs model 2) | 55.1% | 57.8% | running | |
+| 11 | 768/768 | 264 min | 174 | 2,095 | 57.0% (vs model 2) | 55.1% | 57.8% | ≈ 60 min (log not read) | |
 
 Gen 0 is offline vs offline on every seat: its win rates reflect the drawn deck pairs only. 2 games lost to XMage
 engine errors.
@@ -158,3 +158,6 @@ against the ≈ $90-100 expected. Gens 8-9 cost about twice the earlier gens (mo
 
 Extended by 2 generations (`9e6f132`, `generations: 12`) on Dec 8: pod `hdkvm3mgl4p0nv` (27.2 cores), gen 10
 started ≈ 8:50 AM EST with model 9 as player A, model 8 previous, model 2 fixed. Expected ≈ 11.5 h, ≈ $31.
+Gen 11's games ended ≈ 7:10 PM EST and the pod went away ≈ 8:10 PM, an hour later, as model 11's training takes;
+its `completed_at` and train log weren't read before then (they are on the volume). ≈ 11.5 pod hours, ≈ $31
+(the balance fell $34 between 9:20 PM Dec 7 and 9:25 PM Dec 8, storage included).
