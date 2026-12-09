@@ -178,4 +178,4 @@ against the offline search with the hand visible and no PIMC, on the 8 mirrors, 
 `runpod/configs/gen5/<deck>-vs-<deck>.yml`, `PIMC=true SEE_HAND=false PRIORS=true TARGET_PRIORS=false MAX_PENDING=8
 THREADS=auto` (27 game threads, one JVM), XMage `8557c141`, 300 sims, priority priors 1.5, most-visited move, no
 noise, `timeout_ms` 60000. The setup of the PIMC-greedy vs offline runs in `gen5-data.md`. Pod `v2no28l8z4z8sx`, started
-≈ 10:45 AM EST; output `/workspace/runs/gen5-e2e-m12-pimc-offline`, logs `/workspace/runs/e2e-m12-pimc-vs-offline`.
+≈ 9:50 AM EST; output `/workspace/runs/gen5-e2e-m12-pimc-offline`, logs `/workspace/runs/e2e-m12-pimc-vs-offline`.
