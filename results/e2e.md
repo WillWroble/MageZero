@@ -66,6 +66,7 @@ Expected: ≈ 2.9 h of games per generation at 267 games/h plus training (minute
 | 9 | 767/768 | 293 min | 157 | 1,933 | 59.0% (vs model 2) | 50.6% | 49.2% | 46 min, 22.8 GB shards, 53.7 GB RSS | .046 (epoch 2) |
 | 10 | 768/768 | 292 min | 158 | 1,967 | 61.3% (vs model 2) | 45.3% | 53.1% | 59 min, 25.1 GB shards, 59.4 GB RSS | .046 (epoch 2-3) |
 | 11 | 768/768 | 264 min | 174 | 2,095 | 57.0% (vs model 2) | 55.1% | 57.8% | 60 min, 27.4 GB shards, 65.3 GB RSS | .045 (epoch 1, 3) |
+| 12 | 768/768 | 316 min | 146 | 1,852 | 62.9% (vs model 2) | 47.3% | 52.7% | running | |
 
 Gen 0 is offline vs offline on every seat: its win rates reflect the drawn deck pairs only. 2 games lost to XMage
 engine errors.
@@ -97,6 +98,9 @@ Rally 17, Spy 22, Wildfire 21.
 
 Gen 11 (model 10 vs model 2, mirrors), wins out of 32: Affinity 21, Burn 17, CawGates 26, Elves 17, Faeries 17,
 Rally 15, Spy 19, Wildfire 14.
+
+Gen 12 (model 11 vs model 2, mirrors), wins out of 32: Affinity 25, Burn 21, CawGates 23, Elves 22, Faeries 17,
+Rally 17, Spy 19, Wildfire 17.
 
 ### Land skips (Burn, gens 0-9)
 
