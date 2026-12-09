@@ -66,7 +66,7 @@ Expected: ≈ 2.9 h of games per generation at 267 games/h plus training (minute
 | 9 | 767/768 | 293 min | 157 | 1,933 | 59.0% (vs model 2) | 50.6% | 49.2% | 46 min, 22.8 GB shards, 53.7 GB RSS | .046 (epoch 2) |
 | 10 | 768/768 | 292 min | 158 | 1,967 | 61.3% (vs model 2) | 45.3% | 53.1% | 59 min, 25.1 GB shards, 59.4 GB RSS | .046 (epoch 2-3) |
 | 11 | 768/768 | 264 min | 174 | 2,095 | 57.0% (vs model 2) | 55.1% | 57.8% | 60 min, 27.4 GB shards, 65.3 GB RSS | .045 (epoch 1, 3) |
-| 12 | 768/768 | 316 min | 146 | 1,852 | 62.9% (vs model 2) | 47.3% | 52.7% | ≈ 108 min? (log not read) | |
+| 12 | 768/768 | 316 min | 146 | 1,852 | 62.9% (vs model 2) | 47.3% | 52.7% | 109 min, 29.9 GB shards, 71.6 GB RSS | .045 (epoch 1-3) |
 
 Gen 0 is offline vs offline on every seat: its win rates reflect the drawn deck pairs only. 2 games lost to XMage
 engine errors.
@@ -168,6 +168,14 @@ Gen 11's games ended ≈ 7:10 PM EST and the pod went away ≈ 8:10 PM, an hour 
 
 Gen 12 (`8b5dc72`, `generations: 13`): pod `a7nc6vr10yarcn` (27.2 cores), started ≈ 10:15 PM EST Dec 8 with model 11
 as player A, model 10 previous, model 2 fixed. Expected ≈ 5.5 h, ≈ $15.
-Gen 12's games ended ≈ 3:37 AM EST Dec 9; the pod went away ≈ 5:25 AM, 108 min later where model 11's training took
-60, and its `completed_at` and train log weren't read before then (they are on the volume), so model 12 may not have
-finished. ≈ 7.2 pod hours, ≈ $19 (the balance fell $21 from 9:25 PM Dec 8, storage included).
+Gen 12's games ended ≈ 3:37 AM EST Dec 9; model 12 trained in 109 min (model 11: 60) and the run completed 5:26 AM
+(`completed_at`, read from the volume afterwards). ≈ 7.2 pod hours, ≈ $19 (the balance fell $21 from 9:25 PM Dec 8, storage included).
+
+## Model 12 with PIMC vs the offline search at perfect information (Dec 9)
+
+Model 12 (`pauper-e2e/models/gen12`) as player A, PIMC with the opponent's hand hidden (as in its training games),
+against the offline search with the hand visible and no PIMC, on the 8 mirrors, 200 games each: `generate.sh` with
+`runpod/configs/gen5/<deck>-vs-<deck>.yml`, `PIMC=true SEE_HAND=false PRIORS=true TARGET_PRIORS=false MAX_PENDING=8
+THREADS=auto` (27 game threads, one JVM), XMage `8557c141`, 300 sims, priority priors 1.5, most-visited move, no
+noise, `timeout_ms` 60000. The setup of the PIMC-greedy vs offline runs in `gen5-data.md`. Pod `v2no28l8z4z8sx`, started
+≈ 10:45 AM EST; output `/workspace/runs/gen5-e2e-m12-pimc-offline`, logs `/workspace/runs/e2e-m12-pimc-vs-offline`.
