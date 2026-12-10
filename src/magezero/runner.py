@@ -5,7 +5,8 @@ Model g is trained after generation g's games. For each generation g:
   1. Matchups: every deck in run.yml's `decks` takes player A once against each kind of opponent in `opponents`,
      each with its own deck drawn independently from the same pool:
        offline   the offline search, in mirrors
-       fixed     model `fixed_model`, in mirrors (the offline search until it exists)
+       fixed     model `fixed_model` (or the model directory it names, from gen 1), in mirrors (the offline search
+                 until it exists)
        previous  model g-2 (the offline search until it exists)
        current   model g-1 (the offline search at gen 0)
      Player A is model g-1 (the offline search at gen 0).
@@ -103,11 +104,13 @@ def sample_matchups(run: RunConfig, gen: int) -> list[dict]:
             for a, kind in order]
 
 
-def ports(gen: int, kind: str, fixed_model: Optional[int] = None) -> tuple[Optional[int], Optional[int]]:
+def ports(gen: int, kind: str, fixed_model: Optional[int | str] = None) -> tuple[Optional[int], Optional[int]]:
     """Player A's and player B's model server, None for the offline search."""
     current = PRIMARY_PORT if gen >= 1 else None
     previous = OPPONENT_PORT if gen >= 2 else None
-    fixed = FIXED_PORT if fixed_model is not None and gen > fixed_model else None
+    # another run's model plays from gen 1; this run's model N once it exists
+    fixed_from = 1 if isinstance(fixed_model, str) else (fixed_model + 1 if fixed_model is not None else None)
+    fixed = FIXED_PORT if fixed_from is not None and gen >= fixed_from else None
     return current, {"offline": None, "previous": previous, "current": current, "fixed": fixed}[kind]
 
 
@@ -136,6 +139,7 @@ def build_game_yml(base_path: str, settings: GenSettings, run: RunConfig, xmage:
         p["priors"].update(asdict(settings.priors) if port else dict.fromkeys(asdict(settings.priors), False))
         p["priors"]["prior_temperature"] = settings.prior_temperature
         p["noise"]["dirichlet_eps"] = settings.dirichlet_eps if port else 0.0
+        p["selection"]["sample"] = settings.sample
         p["selection"]["temperature"] = (settings.sample_temperature_network if port
                                          else settings.sample_temperature_offline)
 
@@ -362,7 +366,8 @@ def generate(gen: int, record: dict, settings: GenSettings, run: RunConfig, root
         for port, model in ((PRIMARY_PORT, gen - 1), (OPPONENT_PORT, gen - 2), (FIXED_PORT, run.fixed_model)):
             if any(port in ports(gen, m["kind"], run.fixed_model) for m in todo):
                 logs[port] = work / "logs" / f"server_{port}_gen{gen}.log"
-                servers[port] = start_server(root / "models" / f"gen{model}", port, logs[port])
+                model_dir = Path(model) if isinstance(model, str) else root / "models" / f"gen{model}"
+                servers[port] = start_server(model_dir, port, logs[port])
         lanes = make_lanes(xmage, work, settings.jvms)
         monitor = Monitor(root / "metrics.log", gen, work / "logs" / f"gen{gen}", logs)
         monitor.start()

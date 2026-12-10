@@ -38,7 +38,7 @@ class RunConfig:
     training: Training
     curriculum_path: str
     buffer_max_gb: Optional[float] = None
-    fixed_model: Optional[int] = None  # the `fixed` opponent's model
+    fixed_model: Optional[int | str] = None  # the `fixed` opponent: this run's model N, or another model's directory
     heap_gb: int = 8
     seed: int = 0
 
@@ -67,6 +67,7 @@ class GenSettings:
     td_discount: float = 0.92
     prior_temperature: float = 1.5
     dirichlet_eps: float = 0.0
+    sample: bool = True                # move choice: sampled ∝ visits^(1/T), or the most-visited move
     sample_temperature_offline: float = 1.0
     sample_temperature_network: float = 0.5
     jvms: int = 8

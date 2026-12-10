@@ -197,3 +197,10 @@ One failed game (Spy); its cause is not in the logs that were kept. The run fini
 
 - On Burn and Faeries together, model 12 (60.3%) is level with PIMC-greedy (61.8%), the mix reversed: +10.5 on Faeries,
   −13.5 on Burn. Spy is a coin flip; CawGates and Elves above 80%.
+
+## Run 2: no sampling (Dec 10)
+
+`configs/run-greedy.yml` (`pauper-e2e-greedy`): run 1 with the most-visited move on every seat from gen 1
+(`curriculum-greedy.yml`, `sample: false`), run 1's model 2 (`pauper-e2e/models/gen2`) as the fixed opponent in
+mirrors from gen 1, 10 generations. Gen 0 is run 1's (its games and model 0, copied with `FROM=pauper-e2e`); the
+matchup draws, priors, training and XMage `8557c141` are as in run 1.

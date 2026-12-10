@@ -1,0 +1,27 @@
+# curriculum-greedy.yml — curriculum.yml with the most-visited move on every seat from gen 1 (gen 0 as before)
+
+defaults:
+  td_discount: 0.92
+  prior_temperature: 1.5
+  dirichlet_eps: 0.0                 # network seats' root noise (0 = none)
+  sample: true                       # move choice: sampled ∝ visits^(1/T), or the most-visited move
+  sample_temperature_offline: 1.0    # move choice: visits^(1/T)
+  sample_temperature_network: 0.5
+  jvms: 4
+  threads: 8                         # game threads per JVM
+  priors:
+    binary: false
+    priority: false
+    target: false
+    opponent: false
+
+# gen index at which each prior head activates on the network seats (null = never); gen 1 has the first model
+prior_schedule:
+  binary: null
+  priority: 1
+  target: null
+  opponent: null
+
+# sparse per-gen overrides of the defaults — unset fields inherit the previous gen's value
+schedule:
+  - {gen: 1, sample: false}
