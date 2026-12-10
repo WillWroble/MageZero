@@ -206,6 +206,23 @@ Dec 2, in the same directory). Pod `a69rushrxn84wi`, 6:12-10:49 PM EST, ≈ 4.6 
   mirrors, behind on Faeries (−10.5) and Rally (−2). Ten generations of run 1 have not caught up with a model trained
   once on about half as many states, from P2-3 vs P2-2 games.
 
+## Model 12 vs PIMC-greedy (Dec 9-10, stopped early)
+
+Head-to-head, model 12 as player A, PIMC with the hand hidden and the most-visited move on both seats: `runpod/configs/h2h-<deck>.yml`,
+`MAX_PENDING=8`, XMage `8557c141`, 300 sims. Output `/workspace/runs/h2h-e2e-m12-vs-pimc-greedy`. Pod `1v8xf500jqo1th`,
+5:56 PM-12:18 AM EST, ≈ 6.4 pod hours, ≈ $17; stopped during Elves, once the result was clear.
+
+| mirror | model 12 wins |
+|---|---|
+| Affinity | 35.0% (70/200) |
+| Burn | 33.0% (66/200) |
+| CawGates | 35.5% (71/200) |
+| all | **34.5% ± 1.9 (207/600)** |
+
+No failed games.
+
+- PIMC-greedy beats model 12 by about 30 points in direct play, a far wider gap than vs the offline search shows (3.7).
+
 ## Run 2: no sampling (Dec 10)
 
 `configs/run-greedy.yml` (`pauper-e2e-greedy`): run 1 with the most-visited move on every seat from gen 1
