@@ -180,23 +180,31 @@ THREADS=auto` (27 game threads, one JVM), XMage `8557c141`, 300 sims, priority p
 noise, `timeout_ms` 60000. The setup of the PIMC-greedy vs offline runs in `gen5-data.md`. Pod `v2no28l8z4z8sx`, started
 ≈ 9:50 AM EST; output `/workspace/runs/gen5-e2e-m12-pimc-offline`, logs `/workspace/runs/e2e-m12-pimc-vs-offline`.
 
-| mirror | model 12 vs offline | PIMC-greedy vs offline (Dec 2) | PIMC-sampling vs offline (Dec 2) |
+| mirror | model 12 vs offline | PIMC-greedy vs offline | PIMC-sampling vs offline (Dec 2) |
 |---|---|---|---|
-| Affinity | 70.5% (141/200) | · | · |
-| Burn | 62.0% (124/200) | 75.5% | 56.5% |
-| CawGates | 81.5% (163/200) | · | · |
-| Elves | 82.5% (165/200) | · | · |
-| Faeries | 58.5% (117/200) | 48.0% | 53.5% |
-| Rally | 61.5% (123/200) | · | · |
-| Spy | 51.3% (102/199) | · | · |
-| Wildfire | 66.0% (132/200) | · | · |
-| all | **66.7% ± 1.2 (1067/1599)** | 61.8% (2 mirrors) | 55.0% (2 mirrors) |
+| Affinity | 70.5% (141/200) | 77.0% (154/200) | · |
+| Burn | 62.0% (124/200) | 75.5% (Dec 2) | 56.5% |
+| CawGates | 81.5% (163/200) | 85.5% (171/200) | · |
+| Elves | 82.5% (165/200) | 86.5% (173/200) | · |
+| Faeries | 58.5% (117/200) | 48.0% (Dec 2) | 53.5% |
+| Rally | 61.5% (123/200) | 59.5% (119/200) | · |
+| Spy | 51.3% (102/199) | 59.5% (119/200) | · |
+| Wildfire | 66.0% (132/200) | 71.5% (143/200) | · |
+| all | **66.7% ± 1.2 (1067/1599)** | **70.4% ± 1.1 (1126/1600)** | 55.0% (2 mirrors) |
 
 One failed game (Spy); its cause is not in the logs that were kept. The run finished 3:11 PM EST: ≈ 5.4 pod hours, ≈ $15
 (the balance fell $16.57, storage included), plus a 15-minute pod to read Wildfire's result after the first one terminated.
 
 - On Burn and Faeries together, model 12 (60.3%) is level with PIMC-greedy (61.8%), the mix reversed: +10.5 on Faeries,
   −13.5 on Burn. Spy is a coin flip; CawGates and Elves above 80%.
+
+PIMC-greedy's other 6 mirrors (Dec 9) were run in the same setup as model 12's: `MODEL=pauper-PIMC-greedy-gnn/PIMC-greedy
+CKPT=model-e3.pt.gz`, the same overrides, output `/workspace/runs/gen5-pimc-greedy-offline-pi` (Burn and Faeries are from
+Dec 2, in the same directory). Pod `a69rushrxn84wi`, 6:12-10:49 PM EST, ≈ 4.6 pod hours, ≈ $12. No failed games.
+
+- PIMC-greedy beats the offline search by 3.7 points more than model 12 does (≈ 2.3 SE). It is ahead on 6 of the 8
+  mirrors, behind on Faeries (−10.5) and Rally (−2). Ten generations of run 1 have not caught up with a model trained
+  once on about half as many states, from P2-3 vs P2-2 games.
 
 ## Run 2: no sampling (Dec 10)
 
