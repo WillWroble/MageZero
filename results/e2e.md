@@ -229,3 +229,26 @@ No failed games.
 (`curriculum-greedy.yml`, `sample: false`), run 1's model 2 (`pauper-e2e/models/gen2`) as the fixed opponent in
 mirrors from gen 1, 10 generations. Gen 0 is run 1's (its games and model 0, copied with `FROM=pauper-e2e`); the
 matchup draws, priors, training and XMage `8557c141` are as in run 1.
+
+Pod `wtjrqbi373f5dl` (RTX PRO 6000, 27.2 cores, 4 JVMs x 8 threads), 9:12 PM EST Dec 9 to 9:12 PM EST Dec 11 (gens
+0-9, the last trained model is model 9): ≈ 48 pod hours, ≈ $129. No failed games. The fixed opponent plays greedily
+too, so "vs model 2" here is not comparable with run 1's (where model 2 sampled at T 0.5).
+
+| gen | player A | A vs model 2 (run 1) | A vs previous | A vs current | held-out total (value) |
+|---|---|---|---|---|---|
+| 0 | offline (run 1's gen 0) | · | 38.4% | 46.3% | |
+| 1 | model 0 | 43.4% | 62.9% (offline) | 55.1% | |
+| 2 | model 1 | 44.1% | 55.5% | 51.2% | .269 (.043) |
+| 3 | model 2 | 48.0% | 42.2% | 56.2% | .253 (.042) |
+| 4 | model 3 | 47.3% | 49.2% | 47.8% | .241 (.041) |
+| 5 | model 4 | 49.6% | 51.6% | 43.4% | .232 (.041) |
+| 6 | model 5 | 57.0% | 53.5% | 47.3% | .226 (.040) |
+| 7 | model 6 | 54.7% | 48.8% | 53.9% | .219 (.040) |
+| 8 | model 7 | 51.2% | 53.1% | 49.6% | .216 (.040) |
+| 9 | model 8 | 61.3% | 42.6% | 51.6% | .214 (.039) |
+
+256 games per cell (± 3.1). Held-out loss is model N's (trained after gen N) on gen N's held-out games; model 9 trained
+3 epochs in 29 min on 1.26M states.
+
+- The run passes model 2 at model 5 and ends at 61.3% with model 8, about where run 1 was against its sampling model 2
+  (56.6-62.9% for models 7-11). Whether sampling helps or hurts needs a head-to-head of the two runs' models.
