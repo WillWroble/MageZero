@@ -14,10 +14,8 @@ seed: 0                   # matchup draws
 curriculum: configs/curriculum.yml
 
 training:
-  # PIMC-3h's net (the P2 architecture) from random init, small embedding init
-  arch: {d_model: 128, n_heads: 4, d_ff: 256, dropout: 0.0, n_passes: 2, global_layers: 2,
-         directions: [down, down], pointers: down, policy_domain: legal, value_token: players, value_loss: mse,
-         value_encoding: scaled, embed_std: 0.02, leaf_dropout: 0.05}
+  # NetGraph on the entity graph from random init
+  arch: {d_model: 128, n_heads: 4, d_ff: 256, dropout: 0.0, n_passes: 2, global_layers: 2, leaf_dropout: 0.05}
   scratch: {epochs: 6, lr: 1.0e-4, min_lr: 1.0e-5}   # model 0
   warm: {epochs: 3, lr: 3.0e-5, min_lr: 1.0e-5}      # later models, from the one before
   holdout: 5                                          # every 5th game held out; picks the epoch

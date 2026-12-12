@@ -433,7 +433,7 @@ def train(gen: int, record: dict, run: RunConfig, root: Path) -> None:
     recipe = t.warm if gen else t.scratch
     cmd = [PYTHON, str(SRC / "train.py"), "--model", f"models/gen{gen}", "--epochs", str(recipe.epochs),
            "--steps", str(10**9), "--lr", str(recipe.lr), "--min-lr", str(recipe.min_lr), "--arch", json.dumps(t.arch),
-           "--p-heuristic", str(t.p_heuristic), "--drop-player-names", "--hide-opponent-hand"]
+           "--p-heuristic", str(t.p_heuristic), "--hide-opponent-hand"]
     if t.seed is not None:
         cmd += ["--seed", str(t.seed)]
     if gen:

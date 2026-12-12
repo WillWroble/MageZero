@@ -138,8 +138,6 @@ if __name__ == "__main__":
                 ds = copy.deepcopy(ds)
                 if hide:
                     ds.hide_opponent_hand()
-                if model.arch.get("flat_zones"):
-                    ds.flatten_zones(model.arch["flat_zones"])
                 ds.apply_vocab(vocab, edge_vocab); v[k] = predict(model, ds)
             flag, played = v["flag"] - v["base"], v["played"] - v["base"]
             print(f"{name:36} {tag:8} {len(lands):9}  {share(flag)}  {share(played)}  {share(played[lost])}  "

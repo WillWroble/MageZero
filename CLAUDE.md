@@ -5,8 +5,9 @@ architecture is analysed and tested: the Python side (dataset, model, training, 
 and their write-ups in `results/`. The Java side (state encoding, MCTS, data generation) is `WillWroble/mage`.
 
 ## How to work
-- Several sessions, on different hardware, work in this repo at once. Develop on `graph-encoder-test`; pull before
-  you push; never rewrite its history.
+- Several sessions, on different hardware, work in this repo at once. `graph-encoder-flat` is the Python side of
+  XMage's entity-graph encoder (`WillWroble/mage` branch `graph-encoder-flat`); the old tree encoder and its options
+  (top-down passes, `flat_zones`, NetMLP, ...) stay on `graph-encoder-test`. Pull before you push; never rewrite history.
 - Write clean, minimal code. Reuse what exists, follow the repo's conventions, and ask Will when a design decision is unclear.
 - Record every experiment in `results/`: config, where it ran, metrics, cost, and a one-line conclusion.
 - Never change XMage without telling Will first, and never point a run at an XMage commit he hasn't seen.
@@ -31,18 +32,21 @@ Earlier runs: `14f52e96` (Nov 30-Dec 1) and `3b270a33` (Nov 27-30, incl. the P2-
 These are run directories; splits are in `runpod/splits/`.
 
 ## Recipes
-- **Architecture** (the P2 line, `NetGraph`, 2.46M parameters):
+- **Encoder** (XMage `graph-encoder-flat`): a bag of entities. ROOT, PLAYER, CARD, PERMANENT, STACK_OBJECT and
+  ABILITY nodes plus shared LEAF features; no zones (a card's zone is a leaf) and no player names. Each edge runs from
+  an entity to what it refers to: ability -> source, card -> owner, permanent -> controller, stack object -> targets
+  and source card, ROOT -> the decision's option piles. Pass and StopChoosing have no edges.
+- **Architecture** (`NetGraph`, the only options are widths, depths and leaf dropout):
   - widths: `d_model` 128, 4 heads, FF 256, dropout 0;
-  - two sequential **top-down** local passes (`directions: [down, down]`, ROOT -> ... -> ABILITY): each node attends
-    over its leaves and its parents, so it learns its zone and owner. Other internal edges (targets, blockers,
-    attachments) are reversed too (`pointers: down`). Not cacheable by subtree;
+  - two **up** local passes: each node attends over its leaves and the entities it refers to, one layer per type in
+    STAGES order (PLAYER, PERMANENT, CARD, STACK_OBJECT, ABILITY, ROOT); cacheable by XMage's subtree hash;
   - then 2 global layers over [CLS, internal nodes];
-  - policy over legal actions only (`policy_domain: legal`);
-  - value read from the player tokens (`value_token: players`), scaled value encoding, MSE loss;
-  - `embed_std` 0.02;
-  - leaf dropout 0.05 (P2-1 had 0.2).
+  - policy over legal actions only: the priority head (ABILITY nodes) for PRIORITY, CHOOSE_NUM and MAKE_CHOICE, the
+    target head (any entity, trigger ordering's ABILITY nodes included) for CHOOSE_TARGET, choose_use on CLS;
+  - value from the player tokens: tanh(own score - opponent's); scaled value encoding, MSE loss;
+  - embedding init std 0.02; leaf dropout 0.05.
 
-  A warm start keeps the checkpoint's architecture; only leaf dropout and the policy domain can change.
+  A warm start keeps the checkpoint's architecture; only leaf dropout can change.
   The full arch dict is the `arch:` line at the top of each `train.log`.
 - **Data generation** (`runpod/generate.sh`, configs in `runpod/configs/`): 300 sims, priority priors on both seats
   at temperature 1.5 (`PRIORS=true`; `OPP_PRIORS` follows it), target priors off, opponent's hand visible,
@@ -50,7 +54,7 @@ These are run directories; splits are in `runpod/splits/`.
   `generate.sh` overrides: `NOISE` / `NOISE_B` (each seat's eps; never on the offline search), `PIMC` and `SEE_HAND`
   (network seats only, so the offline search keeps perfect information; `OFFLINE_PIMC=true` applies them to it too), `SAMPLE` / `TEMP` (both seats).
 - **Training** (`train.py`): warm start from the previous model, lr 3e-5 cosine to 1e-5, 6 epochs, leaf dropout 0.05,
-  `--drop-player-names`, `--val-every 20000`, train blocks with `holdout 5`. Pick the checkpoint with the lowest held-out
+  `--val-every 20000`, train blocks with `holdout 5`. Pick the checkpoint with the lowest held-out
   value, never the last one blind.
 - **Evaluation**: head-to-head on the 8 mirrors, 200 games each, XMage `b6ca7b35`, `max_pending` 4.
 
@@ -75,9 +79,9 @@ From the P-line runs:
   300-visit budget counts the visits a reused root brings along, and the search was already flat. (`results/gen5-data.md`)
 
 ## Code map
-- `src/magezero/model.py`: `NetGraph`, a graph network over the XMage state: local passes per node type (each pass
-  up, down or both, by `directions`), then a global transformer over the internal nodes. Heads: priority and target
-  per node, choose_use on CLS, value on CLS or the player tokens (`value_token`).
+- `src/magezero/model.py`: `NetGraph`, a graph network over the XMage entity graph: up local passes per node type,
+  then a global transformer over the internal nodes. Heads: priority and target per node, choose_use on CLS, value on
+  the player tokens.
 - `src/magezero/dataset.py`: `H5Graphs`, `collate_graphs`, `read_split` (the `train [name] [holdout K]:` / val-section
   format of `split.txt`). `train.py` / `test.py` log to `train.log` / `test.log` in the model directory.
 - `src/magezero/server.py`: the inference server (batched, msgpack); `cache.py` is its subtree cache.

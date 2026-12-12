@@ -8,7 +8,8 @@ from torch.utils.data import DataLoader
 
 from dataset import H5Graphs, collate_batch, read_split, parse_td
 from model import (Graphs, Targets, ActionType, NodeType, load_checkpoint, load_model, losses, accumulate, averages,
-                   decision_states, graph_index, segment_logsumexp, PRIORITY_TYPES, TARGET_TYPES, AMP, DEVICE)
+                   decision_states, graph_index, is_action, segment_logsumexp, PRIORITY_ACTIONS, PRIORITY_TYPES,
+                   TARGET_TYPES, AMP, DEVICE)
 from vocab import feature_id
 
 VAL_BATCH_SIZE = 512  # evaluation only: the metrics are sums over states, so batching doesn't change them
@@ -68,16 +69,15 @@ def priority_pairs(priority, g: Graphs, t: Targets, name_label: int):
     return pairs
 
 
-def legal_stats(scores, g: Graphs, t: Targets, action: ActionType, types) -> torch.Tensor:
-    """[states, legal hits, legal mass, legal KL] for one policy head over the states of its decision type that
+def legal_stats(scores, g: Graphs, t: Targets, actions, types) -> torch.Tensor:
+    """[states, legal hits, legal mass, legal KL] for one policy head over the states of its decision types that
     have visits. Legal hit: the top-scored candidate (MCTS's root children, i.e. the legal actions) is one
-    of the most visited. Legal mass: the probability the head's softmax (over every node of its types, as
-    in training) puts on the candidates. Legal KL: from the normalized visits to the softmax over the candidates
-    only, comparable between models trained with either policy domain."""
+    of the most visited. Legal mass: the probability a softmax over every node of the head's types would put on
+    the candidates. Legal KL: from the normalized visits to the softmax over the candidates (the training loss)."""
     B = t.value.shape[0]
     node_graph = graph_index(g.node_offsets)
     visits = torch.zeros(B, device=scores.device).index_add(0, t.cand_graph, t.cand_visits)
-    states = (t.action_type == action.value) & (visits > 0)
+    states = is_action(t, actions) & (visits > 0)
     domain = torch.isin(g.node_type, torch.tensor(types, device=scores.device))
     domain[t.cand_node] = True
     idx = (domain & states[node_graph]).nonzero().squeeze(1)
@@ -125,16 +125,15 @@ def evaluate(model, dl, edge_vocab) -> dict:
     row = int(edge_vocab.lookup([NAME_LABEL])[0])
     name_label = row + 1 if row >= 0 else -1   # edge rows are vocab row + 1
     result = {"stats": {}, "pairs": [], "legal": {name: torch.zeros(4) for name in ("priority", "choose_target")}}
-    legal_only = model.arch.get("policy_domain") == "legal"
     model.eval()
     with torch.no_grad():
         for graphs, targets in dl:
             g, t = graphs.to(DEVICE), targets.to(DEVICE)
             with torch.amp.autocast(DEVICE.type, enabled=AMP):
                 out = model(g)
-                accumulate(result["stats"], losses(out, g, t, legal_only, value_loss=model.arch.get("value_loss", "mse")))
-            result["legal"]["priority"] += legal_stats(out[0], g, t, ActionType.PRIORITY, PRIORITY_TYPES)
-            result["legal"]["choose_target"] += legal_stats(out[1], g, t, ActionType.CHOOSE_TARGET, TARGET_TYPES)
+                accumulate(result["stats"], losses(out, g, t))
+            result["legal"]["priority"] += legal_stats(out[0], g, t, PRIORITY_ACTIONS, PRIORITY_TYPES)
+            result["legal"]["choose_target"] += legal_stats(out[1], g, t, (ActionType.CHOOSE_TARGET,), TARGET_TYPES)
             result["pairs"] += priority_pairs(out[0].float().cpu().numpy(), Graphs(*(np.asarray(x) for x in graphs)),
                                               Targets(*(np.asarray(x) for x in targets)), name_label)
     return result
@@ -201,12 +200,12 @@ def shard_line(shard, result) -> str:
             f"prio_top1={hits / max(n, 1):.3f}  tgt_top1={thits / max(tn, 1):.3f}")
 
 
-def val_loaders(val_shards, vocab, edge_vocab, hide_opponent_hand=False, td=None, flat_zones=False) -> dict:
+def val_loaders(val_shards, vocab, edge_vocab, hide_opponent_hand=False, td=None) -> dict:
     """val set name -> [(shard path, DataLoader)], from read_split's vals; shards without states left out."""
     loaders = {}
     for name, shards in val_shards.items():
         for path, games in shards:
-            ds = H5Graphs([(path, games)], vocab, edge_vocab, hide_opponent_hand, td, flat_zones)
+            ds = H5Graphs([(path, games)], vocab, edge_vocab, hide_opponent_hand, td)
             if len(ds) > 0:
                 loaders.setdefault(name, []).append((path, DataLoader(
                     ds, batch_size=VAL_BATCH_SIZE, shuffle=False, num_workers=0, collate_fn=collate_batch,
@@ -243,6 +242,5 @@ if __name__ == "__main__":
     print(f"Loaded checkpoint from {checkpoint_path}: {len(vocab)} leaf rows, {len(edge_vocab)} edge label rows, "
           f"hide_opponent_hand={hide_opponent_hand}")
 
-    loaders = val_loaders(read_split(f"{args.model}/split.txt")[1], vocab, edge_vocab, hide_opponent_hand, args.td,
-                          model.arch.get("flat_zones"))
+    loaders = val_loaders(read_split(f"{args.model}/split.txt")[1], vocab, edge_vocab, hide_opponent_hand, args.td)
     validate_sets(model.to(DEVICE), loaders, vocab, edge_vocab, "" if args.td is None else f" (TD {args.td})")
