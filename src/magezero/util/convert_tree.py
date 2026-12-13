@@ -214,4 +214,7 @@ def convert_file(src: str, dst: str) -> None:
 if __name__ == "__main__":
     src, dst = Path(sys.argv[1]), Path(sys.argv[2])
     for f in sorted(list(src.rglob("*.h5")) + list(src.rglob("*.hdf5"))):
-        convert_file(str(f), str(dst / f.relative_to(src)))
+        try:
+            convert_file(str(f), str(dst / f.relative_to(src)))
+        except (OSError, KeyError) as e:  # as H5Graphs skips them
+            print(f"[warn] skipping unreadable shard {f}: {e}")
