@@ -257,3 +257,22 @@ too, so "vs model 2" here is not comparable with run 1's (where model 2 sampled 
 
 - The run passes model 2 at model 5 and holds 60-65% from model 8 on, about where run 1 was against its sampling
   model 2 (56.6-62.9% for models 7-11). Whether sampling helps or hurts needs a head-to-head of the two runs' models.
+
+## Run 2's model 12 vs run 1's model 12 (Dec 13)
+
+Does training on greedy play beat training on sampled play? Head-to-head, run 2's model 12 (no sampling) as player A,
+run 1's model 12 (sampling) as player B; PIMC with the hand hidden and the most-visited move on both seats, priority
+priors on: `runpod/configs/h2h-<deck>.yml`, `MAX_PENDING=8`, XMage `8557c141`, 300 sims. Output
+`/workspace/runs/h2h-e2e-greedy-m12-vs-sample-m12`. Pod `4mai5fopqegn4x`, ≈ 9:55-11:12 AM EST, ≈ 1.3 pod hours, ≈ $3.50
+(plus a 3-minute pod to read the volume, ≈ $0.15).
+
+| mirror | run 2 (greedy) wins |
+|---|---|
+| Burn | 40.0% (80/200) |
+| Faeries | 45.0% (90/200) |
+| both | **42.5% ± 2.5 (170/400)** |
+
+No failed games.
+
+- The sampling-trained model wins, by 15 points (3 SE) over both mirrors. This reverses the Dec 2 PIMC test, where greedy
+  data won (55.3%), so in the full loop sampling during generation looks worth keeping.
