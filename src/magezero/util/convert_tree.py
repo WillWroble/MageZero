@@ -16,7 +16,8 @@ Per state, as StateEncoder (graph-encoder-flat) would have encoded it:
 Not recoverable from old data (left out): ROOT's TurnNumber (old shards hold only the decider's states, so whole turns
 go unrecorded), an exiled card's owner, a permanent's owner when it isn't its controller, the owner of a revealed card
 (OptionPile). A stack source card's owner is taken to be the stack object's controller.
-two_way (--two-way): also each target -> its stack object (TargetedBy), and in a block assignment (CHOOSE_TARGET in DECLARE_BLOCKERS, every candidate an attacker or StopChoosing) each candidate
+two_way (--two-way): also each target -> its stack object (TargetedBy); each blocker -> the attacker it blocks (Blocked)
+in place of the attacker -> blocker edge (blocker); and in a block assignment (CHOOSE_TARGET in DECLARE_BLOCKERS, every candidate an attacker or StopChoosing) each candidate
 attacker -> the blocker being decided (CandidateBlocker), instead of ROOT's DecisionSource edge to it.
 
   PYTHONPATH=. python util/convert_tree.py OLD_DIR NEW_DIR [--two-way]   (every .h5/.hdf5 under OLD_DIR, same relative paths)"""
@@ -170,6 +171,9 @@ def convert(s: dict, two_way: bool = False) -> dict:
     if two_way:
         aimed = (pk == "STACK_OBJECT") & ~leaf_c & np.isin(label, [F(f"TARGET@{i}") for i in range(10)])
         edge(parent[aimed], child[aimed], "TargetedBy")
+        blocks = label == F("blocker")
+        edge(parent[blocks], child[blocks], "Blocked")
+        keep &= ~blocks
         cand_state = states_of(s["/policy_offsets"])
         cand = s["/policy_node"].astype(np.int64) + s["/offsets"][cand_state]
         attacking = np.zeros(len(ids), bool)
