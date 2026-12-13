@@ -39,7 +39,7 @@ These are run directories; splits are in `runpod/splits/`.
 - **Architecture** (`NetGraph`, the only options are widths, depths and leaf dropout):
   - widths: `d_model` 128, 4 heads, FF 256, dropout 0;
   - two **up** local passes: each node attends over its leaves and the entities it refers to, one layer per type in
-    STAGES order (PLAYER, PERMANENT, CARD, STACK_OBJECT, ABILITY, ROOT); cacheable by XMage's subtree hash;
+    STAGES order (PLAYER, PERMANENT, CARD, STACK_OBJECT, ABILITY, ROOT);
   - then 2 global layers over [CLS, internal nodes];
   - policy over legal actions only: the priority head (ABILITY nodes) for PRIORITY, CHOOSE_NUM and MAKE_CHOICE, the
     target head (any entity, trigger ordering's ABILITY nodes included) for CHOOSE_TARGET, choose_use on CLS;

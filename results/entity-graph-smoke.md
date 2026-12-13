@@ -17,7 +17,6 @@ priors off, sampling off, 16 games, 4 threads: 6 min, no ERROR or FATAL lines, F
 Held-out value .746 -> .634 -> .618; priority legal top-1 .814 -> .840; target legal top-1 .683 -> .725.
 
 **Serving.** That model on `server.py`, Faeries (A) with priority, target and binary priors against offline Burn,
-8 games: all finished, no ERROR lines, no server tracebacks, Faeries 6/8. The node cache (XMage's subtree hashes)
-computed 6.8% of 6.7M internal nodes; batches of 4-8 states took about 10 ms.
+8 games: all finished, no ERROR lines, no server tracebacks, Faeries 6/8.
 
 Conclusion: the Python side runs end to end on the entity graph; no numbers here say anything about strength.
