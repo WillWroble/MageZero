@@ -231,7 +231,9 @@ mirrors from gen 1, 10 generations. Gen 0 is run 1's (its games and model 0, cop
 matchup draws, priors, training and XMage `8557c141` are as in run 1.
 
 Pod `wtjrqbi373f5dl` (RTX PRO 6000, 27.2 cores, 4 JVMs x 8 threads), 9:12 PM EST Dec 9 to 9:12 PM EST Dec 11 (gens
-0-9, the last trained model is model 9): ≈ 48 pod hours, ≈ $129. No failed games. The fixed opponent plays greedily
+0-9): ≈ 48 pod hours, ≈ $129. Extended to 13 generations (gens 10-12, `c4aca63`) to match run 1: pod `trkkse0w4nge6v`,
+2:40 AM to ≈ 8:45 PM EST Dec 12, ≈ 18 pod hours, ≈ $48 (plus two 15-minute pods to read the volume, ≈ $0.60). Run 2
+in all: ≈ 66 pod hours, ≈ $178. No failed games. The fixed opponent plays greedily
 too, so "vs model 2" here is not comparable with run 1's (where model 2 sampled at T 0.5).
 
 | gen | player A | A vs model 2 (run 1) | A vs previous | A vs current | held-out total (value) |
@@ -246,9 +248,12 @@ too, so "vs model 2" here is not comparable with run 1's (where model 2 sampled 
 | 7 | model 6 | 54.7% | 48.8% | 53.9% | .219 (.040) |
 | 8 | model 7 | 51.2% | 53.1% | 49.6% | .216 (.040) |
 | 9 | model 8 | 61.3% | 42.6% | 51.6% | .214 (.039) |
+| 10 | model 9 | 60.5% | 47.3% | 48.8% | .212 (.039) |
+| 11 | model 10 | 65.2% | 54.3% | 53.9% | .210 (.038) |
+| 12 | model 11 | 62.9% | 53.5% | 53.9% | .205 (.038) |
 
-256 games per cell (± 3.1). Held-out loss is model N's (trained after gen N) on gen N's held-out games; model 9 trained
-3 epochs in 29 min on 1.26M states.
+256 games per cell (± 3.1). Held-out loss is model N's (trained after gen N) on gen N's held-out games; model 12 trained
+3 epochs in 42 min on 1.64M states.
 
-- The run passes model 2 at model 5 and ends at 61.3% with model 8, about where run 1 was against its sampling model 2
-  (56.6-62.9% for models 7-11). Whether sampling helps or hurts needs a head-to-head of the two runs' models.
+- The run passes model 2 at model 5 and holds 60-65% from model 8 on, about where run 1 was against its sampling
+  model 2 (56.6-62.9% for models 7-11). Whether sampling helps or hurts needs a head-to-head of the two runs' models.
