@@ -9,6 +9,7 @@ import torch
 import waitress
 from flask import Flask, request, Response
 
+from cache import NodeCache
 from dataset import map_ids, node_types
 from model import Graphs, load_checkpoint, AMP, DEVICE, NodeType
 
@@ -37,7 +38,8 @@ def init(model_dir: str, port: int):
 
     model, VOCAB, EDGE_VOCAB = load_checkpoint(f"{model_dir}/model.pt.gz")
     server_model = model.to(DEVICE).eval()
-    CACHE = None  # the node cache (NodeCache) is off
+    # the node cache holds NetGraph local-layer outputs, keyed by XMage's subtree hashes of the sent graph
+    CACHE = NodeCache(server_model, DEVICE)
 
     for _ in range(WORKERS):
         threading.Thread(target=worker_loop, daemon=True).start()
