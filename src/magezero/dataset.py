@@ -184,13 +184,15 @@ class H5Graphs(Dataset):
                                                         useFalseVisits, useTrueVisits
     Ids stay raw until apply_vocab maps them to embedding rows; __getitem__ needs the mapped form.
     hide_opponent_hand: see hide_opponent_hand.
+    kinds: compute decision_kinds (validation reports them), as self.kinds.
     p_heuristic: __getitem__ replaces the value label with heuristic[k] (heuristic_values) with this probability; set
                  on training data.
     td: if given, the value labels (resultLabel) are rebuilt with this discount (td_labels) instead of the stored ones.
     source: a directory (every shard under it) or a list of (shard path, games or None for all), as read_split gives.
     """
 
-    def __init__(self, source, vocab=None, edge_vocab=None, hide_opponent_hand: bool = False, td: float = None):
+    def __init__(self, source, vocab=None, edge_vocab=None, hide_opponent_hand: bool = False, td: float = None,
+                 kinds: bool = False):
         if isinstance(source, (str, Path)):
             source = [(str(p), None) for p in sorted(list(Path(source).rglob("*.h5")) + list(Path(source).rglob("*.hdf5")))]
         self.files = [path for path, _ in source]
@@ -244,6 +246,7 @@ class H5Graphs(Dataset):
         if hide_opponent_hand:
             self.hide_opponent_hand()
         self.check_candidates()
+        self.kinds = self.decision_kinds() if kinds else None
         self.rng = np.random.default_rng()
         self.p_heuristic, self.heuristic = 0.0, None
 
@@ -306,6 +309,33 @@ class H5Graphs(Dataset):
         self.edge_offsets = np.concatenate([[0], np.cumsum(np.bincount(e_state[edges], minlength=self.N))])
         self.cand_node = local[cand].astype(np.int32)
         self.ids, self.values, self.node_type, self.offsets = self.ids[keep], self.values[keep], self.node_type[keep], offsets
+
+    def decision_kinds(self) -> dict:
+        """Per state ([N] bool), the decisions validation reports on their own: "stack" (any decision while a stack
+        object has a TARGET@i edge), "attack" (CHOOSE_TARGET in DECLARE_ATTACKERS) and "block" (CHOOSE_TARGET in
+        DECLARE_BLOCKERS whose every candidate is an attacking creature or StopChoosing). Needs the raw ids."""
+        child, parent, label = self.edges()
+        ids, t = self.ids, self.node_type
+        e_state, node_state = states_of(self.edge_offsets), states_of(self.offsets)
+        stack = np.zeros(self.N, bool)
+        stack[e_state[(t[parent] == NodeType.STACK_OBJECT) & np.isin(label, [feature_id(f"TARGET@{i}") for i in range(10)])]] = True
+        target = self.row[:, 3] == ActionType.CHOOSE_TARGET.value
+
+        def step(name):
+            at = np.zeros(self.N, bool)
+            at[node_state[parent[(t[parent] == NodeType.ROOT) & (ids[child] == feature_id(name))]]] = True
+            return at
+
+        attacking = np.zeros(len(t), bool)
+        attacking[parent[ids[child] == feature_id("Attacking")]] = True
+        stop = np.zeros(len(t), bool)
+        stop[parent[(label == feature_id("name")) & (ids[child] == feature_id("StopChoosing"))]] = True
+        cand_state = states_of(self.cand_offsets)
+        cand = self.cand_node + self.offsets[cand_state]
+        n_attackers = np.bincount(cand_state, attacking[cand], minlength=self.N)
+        n_other = np.bincount(cand_state, ~attacking[cand] & ~stop[cand], minlength=self.N)
+        return {"stack": stack, "attack": target & step("DECLARE_ATTACKERS"),
+                "block": target & step("DECLARE_BLOCKERS") & (n_attackers > 0) & (n_other == 0)}
 
     def heuristic_values(self) -> np.ndarray:
         """XMage's offline evaluator (GameStateEvaluator3) per state, from the decision player's side:

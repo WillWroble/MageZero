@@ -57,6 +57,10 @@ These are run directories; splits are in `runpod/splits/`.
   `--val-every 20000`, train blocks with `holdout 5`. Pick the checkpoint with the lowest held-out
   value, never the last one blind.
 - **Evaluation**: head-to-head on the 8 mirrors, 200 games each, XMage `b6ca7b35`, `max_pending` 4.
+- **Validation by decision kind** (Will, Dec 13): every val set also reports stack decisions (any decision while a stack
+  object has a `TARGET@i` edge), attack decisions (CHOOSE_TARGET in DECLARE_ATTACKERS) and block decisions
+  (CHOOSE_TARGET in DECLARE_BLOCKERS, every candidate an attacker or StopChoosing): `H5Graphs.decision_kinds`, the
+  `stack/attack/block decisions:` lines of `test.py`. Compare runs on these as well as on the totals.
 
 ## Lessons so far
 How the P2 architecture was chosen, all in `results/value-perspective.md`:

@@ -8,11 +8,12 @@ from torch.utils.data import DataLoader
 
 from dataset import H5Graphs, collate_batch, read_split, parse_td
 from model import (Graphs, Targets, ActionType, NodeType, load_checkpoint, load_model, losses, accumulate, averages,
-                   decision_states, graph_index, is_action, segment_logsumexp, PRIORITY_ACTIONS, PRIORITY_TYPES,
+                   decision_states, POLICY_HEADS, graph_index, is_action, segment_logsumexp, PRIORITY_ACTIONS, PRIORITY_TYPES,
                    TARGET_TYPES, AMP, DEVICE)
 from vocab import feature_id
 
 VAL_BATCH_SIZE = 512  # evaluation only: the metrics are sums over states, so batching doesn't change them
+KINDS = ("stack", "attack", "block")  # H5Graphs.decision_kinds, each reported on its own
 
 SHOW_CONFUSION_MATRIX = True
 
@@ -124,14 +125,21 @@ def evaluate(model, dl, edge_vocab) -> dict:
     """Summed per-head losses (stats), legal_stats per policy head, and priority_pairs over a data loader."""
     row = int(edge_vocab.lookup([NAME_LABEL])[0])
     name_label = row + 1 if row >= 0 else -1   # edge rows are vocab row + 1
-    result = {"stats": {}, "pairs": [], "legal": {name: torch.zeros(4) for name in ("priority", "choose_target")}}
+    result = {"stats": {}, "pairs": [], "legal": {name: torch.zeros(4) for name in ("priority", "choose_target")},
+              "kinds": {kind: {} for kind in KINDS}}
     model.eval()
+    start = 0  # the loader is unshuffled: its batches are consecutive states
     with torch.no_grad():
         for graphs, targets in dl:
             g, t = graphs.to(DEVICE), targets.to(DEVICE)
+            B = len(targets.value)
             with torch.amp.autocast(DEVICE.type, enabled=AMP):
                 out = model(g)
                 accumulate(result["stats"], losses(out, g, t))
+                for kind in KINDS:
+                    states = torch.from_numpy(dl.dataset.kinds[kind][start:start + B]).to(DEVICE)
+                    accumulate(result["kinds"][kind], losses(out, g, t, states))
+            start += B
             result["legal"]["priority"] += legal_stats(out[0], g, t, PRIORITY_ACTIONS, PRIORITY_TYPES)
             result["legal"]["choose_target"] += legal_stats(out[1], g, t, (ActionType.CHOOSE_TARGET,), TARGET_TYPES)
             result["pairs"] += priority_pairs(out[0].float().cpu().numpy(), Graphs(*(np.asarray(x) for x in graphs)),
@@ -141,11 +149,13 @@ def evaluate(model, dl, edge_vocab) -> dict:
 
 def merge(results) -> dict:
     """evaluate's results of several data sets as one."""
-    merged = {"stats": {}, "pairs": [], "legal": {name: torch.zeros(4) for name in ("priority", "choose_target")}}
+    merged = {"stats": {}, "pairs": [], "legal": {name: torch.zeros(4) for name in ("priority", "choose_target")},
+              "kinds": {kind: {} for kind in KINDS}}
     for r in results:
-        for name, (total, n, correct) in r["stats"].items():
-            s = merged["stats"].setdefault(name, [0.0, 0, 0])
-            s[0] += total; s[1] += n; s[2] += correct
+        for into, stats in [(merged["stats"], r["stats"])] + [(merged["kinds"][k], r["kinds"][k]) for k in KINDS]:
+            for name, (total, n, correct) in stats.items():
+                s = into.setdefault(name, [0.0, 0, 0])
+                s[0] += total; s[1] += n; s[2] += correct
         merged["pairs"] += r["pairs"]
         for name in merged["legal"]:
             merged["legal"][name] += r["legal"][name]
@@ -163,6 +173,10 @@ def report(result, vocab) -> dict:
     print(f"Validation loss:  priority_loss={avg['priority']:.3f}  choose_target_loss={avg['choose_target']:.3f}  "
           f"choose_use_loss={avg['choose_use']:.3f}  value_loss={avg['value']:.3f}  "
           f"avg_total_loss={avg_combined_loss:.3f}  decision_states={decision_states(stats)}")
+    for kind in KINDS:  # value over the kind's states; each policy head over the kind's states it covers
+        s = result["kinds"][kind]
+        print(f"  {kind:6} decisions: states={s.get('value', (0, 0, 0))[1]}  value_loss={averages(s)['value']:.4f}  "
+              + "  ".join(f"{name}_loss={averages(s)[name]:.4f} ({s[name][1]})" for name in POLICY_HEADS if s.get(name, (0, 0))[1]))
 
     pass_row = int(vocab.lookup([PASS_ID])[0])
     non_pass = [pair for pair in pairs if pair[0] != pass_row]
@@ -205,7 +219,7 @@ def val_loaders(val_shards, vocab, edge_vocab, hide_opponent_hand=False, td=None
     loaders = {}
     for name, shards in val_shards.items():
         for path, games in shards:
-            ds = H5Graphs([(path, games)], vocab, edge_vocab, hide_opponent_hand, td)
+            ds = H5Graphs([(path, games)], vocab, edge_vocab, hide_opponent_hand, td, kinds=True)
             if len(ds) > 0:
                 loaders.setdefault(name, []).append((path, DataLoader(
                     ds, batch_size=VAL_BATCH_SIZE, shuffle=False, num_workers=0, collate_fn=collate_batch,

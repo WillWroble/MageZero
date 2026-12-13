@@ -325,9 +325,9 @@ def node_policy_loss(scores, states, node_graph, t: Targets):
     return loss, n, correct
 
 
-def use_loss(logits, t: Targets):
-    """KL from the normalized CHOOSE_USE visits to the 2-way softmax."""
-    states = (t.action_type == ActionType.CHOOSE_USE.value) & (t.use_visits.sum(1) > 0)
+def use_loss(logits, t: Targets, states=None):
+    """KL from the normalized CHOOSE_USE visits to the 2-way softmax, over `states` ([B] bool; default all)."""
+    states = (t.action_type == ActionType.CHOOSE_USE.value) & (t.use_visits.sum(1) > 0) & (True if states is None else states)
     p = t.use_visits[states]
     p = p / p.sum(1, keepdim=True)
     logq = torch.log_softmax(logits[states].float(), 1)
@@ -343,18 +343,23 @@ def is_action(t: Targets, actions) -> torch.Tensor:
     return torch.isin(t.action_type, torch.tensor([a.value for a in actions], device=t.action_type.device))
 
 
-def losses(out, g: Graphs, t: Targets) -> dict:
-    """Per head: (loss, states it covers, states where the top choice matches MCTS's).
-    Value: MSE over every state. Policy heads: over the states of their decision types that have visits, a softmax
-    over the candidates trained toward the normalized visits: priority for PRIORITY_ACTIONS, target for CHOOSE_TARGET."""
+def losses(out, g: Graphs, t: Targets, states=None) -> dict:
+    """Per head: (loss, states it covers, states where the top choice matches MCTS's), over `states` ([B] bool;
+    default all). Value: MSE over every state. Policy heads: over the states of their decision types that have visits,
+    a softmax over the candidates trained toward the normalized visits: priority for PRIORITY_ACTIONS, target for
+    CHOOSE_TARGET."""
     priority, target, use_logits, value = out
     node_graph = graph_index(g.node_offsets)
     visited = torch.zeros_like(t.value).index_add(0, t.cand_graph, t.cand_visits) > 0
+    if states is not None:
+        visited &= states
+    v = slice(None) if states is None else states
     return {
         "priority": node_policy_loss(priority, is_action(t, PRIORITY_ACTIONS) & visited, node_graph, t),
         "choose_target": node_policy_loss(target, is_action(t, (ActionType.CHOOSE_TARGET,)) & visited, node_graph, t),
-        "choose_use": use_loss(use_logits, t),
-        "value": (F.mse_loss(value.float(), t.value), t.value.shape[0], 0),
+        "choose_use": use_loss(use_logits, t, states),
+        "value": (F.mse_loss(value[v].float(), t.value[v]) if t.value[v].numel() else value.new_zeros(()),
+                  t.value[v].shape[0], 0),
     }
 
 
