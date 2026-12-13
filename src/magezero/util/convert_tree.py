@@ -24,7 +24,7 @@ from pathlib import Path
 import h5py
 import numpy as np
 
-from dataset import KEYS, states_of
+from dataset import KEYS, shard_problem, states_of
 from vocab import feature_id as F
 
 TYPES = ("PLAYER", "ZONE", "STACK_OBJECT", "PERMANENT", "CARD", "ABILITY")
@@ -203,6 +203,10 @@ def convert(s: dict) -> dict:
 def convert_file(src: str, dst: str) -> None:
     with h5py.File(src, "r") as f:
         s = {key: f[key][...] for key in KEYS + ("/game_offsets",)}
+    problem = shard_problem(s)
+    if problem:  # as H5Graphs skips them
+        print(f"[warn] skipping inconsistent shard {src}: {problem}")
+        return
     out = convert(s)
     Path(dst).parent.mkdir(parents=True, exist_ok=True)
     with h5py.File(dst, "w") as f:
