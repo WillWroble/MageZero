@@ -16,8 +16,11 @@ Per state, as StateEncoder (graph-encoder-flat) would have encoded it:
 Not recoverable from old data (left out): ROOT's TurnNumber (old shards hold only the decider's states, so whole turns
 go unrecorded), an exiled card's owner, a permanent's owner when it isn't its controller, the owner of a revealed card
 (OptionPile). A stack source card's owner is taken to be the stack object's controller.
+two_way (--two-way): also each target -> its stack object (TARGET@i) and each blocker -> the attacker it blocks (Blocked),
+and in a block assignment (CHOOSE_TARGET in DECLARE_BLOCKERS, every candidate an attacker or StopChoosing) each candidate
+attacker -> the blocker being decided (CandidateBlocker), instead of ROOT's DecisionSource edge to it.
 
-  PYTHONPATH=. python util/convert_tree.py OLD_DIR NEW_DIR   (every .h5/.hdf5 under OLD_DIR, same relative paths)"""
+  PYTHONPATH=. python util/convert_tree.py OLD_DIR NEW_DIR [--two-way]   (every .h5/.hdf5 under OLD_DIR, same relative paths)"""
 import sys
 from pathlib import Path
 
@@ -42,7 +45,7 @@ def kinds(ids):
     return out
 
 
-def convert(s: dict) -> dict:
+def convert(s: dict, two_way: bool = False) -> dict:
     """One shard's arrays (KEYS and /game_offsets) in the old layout -> the same keys in the entity layout."""
     ids, values = s["/indices"].astype(np.int64), s["/values"].astype(np.int64)
     N = len(s["/row"])
@@ -165,6 +168,29 @@ def convert(s: dict) -> dict:
     edge(leaf_of["player"][node_state[parent[pname]]], parent[pname], "name")
     keep &= ~((ids[child] == F("CanPlayLand")) & ~active[parent])
 
+    if two_way:
+        aimed = (pk == "STACK_OBJECT") & ~leaf_c & np.isin(label, [F(f"TARGET@{i}") for i in range(10)])
+        edge(parent[aimed], child[aimed], label[aimed])
+        blocks = label == F("blocker")
+        edge(parent[blocks], child[blocks], "Blocked")
+        cand_state = states_of(s["/policy_offsets"])
+        cand = s["/policy_node"].astype(np.int64) + s["/offsets"][cand_state]
+        attacking = np.zeros(len(ids), bool)
+        attacking[parent[ids[child] == F("Attacking")]] = True
+        stop_node = np.zeros(len(ids), bool)
+        stop_node[parent[named & (ids[child] == F("StopChoosing"))]] = True
+        blockers_step = np.zeros(N, bool)
+        blockers_step[node_state[parent[(pk == ROOT) & (ids[child] == F("DECLARE_BLOCKERS"))]]] = True
+        source = np.full(N, -1)
+        ds = (pk == ROOT) & (label == F("DecisionSource"))
+        source[node_state[parent[ds]]] = child[ds]
+        n_att = np.bincount(cand_state, attacking[cand], minlength=N)
+        n_other = np.bincount(cand_state, ~attacking[cand] & ~stop_node[cand], minlength=N)
+        assign = (s["/row"][:, 3] == 3) & blockers_step & (n_att > 0) & (n_other == 0) & (source >= 0)
+        m = assign[cand_state] & attacking[cand]
+        edge(source[cand_state[m]], cand[m], "CandidateBlocker")
+        keep &= ~(ds & assign[node_state[parent]])
+
     c = np.concatenate([child[keep]] + [a[0] for a in add])
     p = np.concatenate([parent[keep]] + [a[1] for a in add])
     lbl = np.concatenate([label[keep]] + [a[2] for a in add])
@@ -200,14 +226,14 @@ def convert(s: dict) -> dict:
     return out
 
 
-def convert_file(src: str, dst: str) -> None:
+def convert_file(src: str, dst: str, two_way: bool = False) -> None:
     with h5py.File(src, "r") as f:
         s = {key: f[key][...] for key in KEYS + ("/game_offsets",)}
     problem = shard_problem(s)
     if problem:  # as H5Graphs skips them
         print(f"[warn] skipping inconsistent shard {src}: {problem}")
         return
-    out = convert(s)
+    out = convert(s, two_way)
     Path(dst).parent.mkdir(parents=True, exist_ok=True)
     with h5py.File(dst, "w") as f:
         for key, a in out.items():
@@ -219,6 +245,6 @@ if __name__ == "__main__":
     src, dst = Path(sys.argv[1]), Path(sys.argv[2])
     for f in sorted(list(src.rglob("*.h5")) + list(src.rglob("*.hdf5"))):
         try:
-            convert_file(str(f), str(dst / f.relative_to(src)))
+            convert_file(str(f), str(dst / f.relative_to(src)), "--two-way" in sys.argv[3:])
         except (OSError, KeyError) as e:  # as H5Graphs skips them
             print(f"[warn] skipping unreadable shard {f}: {e}")
