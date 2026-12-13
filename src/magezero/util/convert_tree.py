@@ -19,8 +19,9 @@ go unrecorded), an exiled card's owner, a permanent's owner when it isn't its co
 two_way (--two-way): also each target -> its stack object (TargetedBy); each blocker -> the attacker it blocks (Blocked)
 in place of the attacker -> blocker edge (blocker); and in a block assignment (CHOOSE_TARGET in DECLARE_BLOCKERS, every candidate an attacker or StopChoosing) each candidate
 attacker -> the blocker being decided (CandidateBlocker), instead of ROOT's DecisionSource edge to it.
+owns (--owns): also each owner edge's reverse, player -> card (Owns).
 
-  PYTHONPATH=. python util/convert_tree.py OLD_DIR NEW_DIR [--two-way]   (every .h5/.hdf5 under OLD_DIR, same relative paths)"""
+  PYTHONPATH=. python util/convert_tree.py OLD_DIR NEW_DIR [--two-way] [--owns]   (every .h5/.hdf5 under OLD_DIR, same relative paths)"""
 import sys
 from pathlib import Path
 
@@ -45,7 +46,7 @@ def kinds(ids):
     return out
 
 
-def convert(s: dict, two_way: bool = False) -> dict:
+def convert(s: dict, two_way: bool = False, owns: bool = False) -> dict:
     """One shard's arrays (KEYS and /game_offsets) in the old layout -> the same keys in the entity layout."""
     ids, values = s["/indices"].astype(np.int64), s["/values"].astype(np.int64)
     N = len(s["/row"])
@@ -202,6 +203,10 @@ def convert(s: dict, two_way: bool = False) -> dict:
     _, first = np.unique(np.stack([p, c]), axis=1, return_index=True)
     first = np.sort(first)
     c, p, lbl = c[first], p[first], lbl[first]
+    if owns:
+        owned = lbl == F("owner")
+        c, p = np.concatenate([c, p[owned]]), np.concatenate([p, c[owned]])
+        lbl = np.concatenate([lbl, np.full(int(owned.sum()), F("Owns"), lbl.dtype)])
     used = (kind != "ZONE") & (kind != LEAF)
     used[c] = True
     used &= kind != "ZONE"
@@ -227,14 +232,14 @@ def convert(s: dict, two_way: bool = False) -> dict:
     return out
 
 
-def convert_file(src: str, dst: str, two_way: bool = False) -> None:
+def convert_file(src: str, dst: str, two_way: bool = False, owns: bool = False) -> None:
     with h5py.File(src, "r") as f:
         s = {key: f[key][...] for key in KEYS + ("/game_offsets",)}
     problem = shard_problem(s)
     if problem:  # as H5Graphs skips them
         print(f"[warn] skipping inconsistent shard {src}: {problem}")
         return
-    out = convert(s, two_way)
+    out = convert(s, two_way, owns)
     Path(dst).parent.mkdir(parents=True, exist_ok=True)
     with h5py.File(dst, "w") as f:
         for key, a in out.items():
@@ -246,6 +251,6 @@ if __name__ == "__main__":
     src, dst = Path(sys.argv[1]), Path(sys.argv[2])
     for f in sorted(list(src.rglob("*.h5")) + list(src.rglob("*.hdf5"))):
         try:
-            convert_file(str(f), str(dst / f.relative_to(src)), "--two-way" in sys.argv[3:])
+            convert_file(str(f), str(dst / f.relative_to(src)), "--two-way" in sys.argv[3:], "--owns" in sys.argv[3:])
         except (OSError, KeyError) as e:  # as H5Graphs skips them
             print(f"[warn] skipping unreadable shard {f}: {e}")
