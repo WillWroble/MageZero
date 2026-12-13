@@ -41,6 +41,7 @@ class RunConfig:
     fixed_model: Optional[int | str] = None  # the `fixed` opponent: this run's model N, or another model's directory
     heap_gb: int = 8
     seed: int = 0
+    mirrored: Optional[list[str]] = None  # the opponent kinds that play mirrors (None: runner.MIRRORED)
 
 
 @dataclass
@@ -123,6 +124,7 @@ def load_run(path: str = "configs/run.yml") -> RunConfig:
         fixed_model=raw.get("fixed_model"),
         heap_gb=raw.get("heap_gb", 8),
         seed=raw.get("seed", 0),
+        mirrored=raw.get("mirrored"),
     )
 
 

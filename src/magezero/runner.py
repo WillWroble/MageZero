@@ -96,7 +96,8 @@ def sample_matchups(run: RunConfig, gen: int) -> list[dict]:
     mirrors. Ordered in rounds that each hold every deck once and mix the kinds, so the JVMs
     running at once share the servers evenly."""
     rng = random.Random(f"{run.seed}-{gen}")
-    draws = {(deck, kind): deck if kind in MIRRORED else rng.choice(run.decks)
+    mirrored = MIRRORED if run.mirrored is None else set(run.mirrored)
+    draws = {(deck, kind): deck if kind in mirrored else rng.choice(run.decks)
              for deck in run.decks for kind in run.opponents}
     kinds = run.opponents
     order = [(deck, kinds[(i + r) % len(kinds)]) for r in range(len(kinds)) for i, deck in enumerate(run.decks)]
@@ -138,10 +139,10 @@ def build_game_yml(base_path: str, settings: GenSettings, run: RunConfig, xmage:
         p["mcts"]["td_discount"] = settings.td_discount
         p["priors"].update(asdict(settings.priors) if port else dict.fromkeys(asdict(settings.priors), False))
         p["priors"]["prior_temperature"] = settings.prior_temperature
-        p["noise"]["dirichlet_eps"] = settings.dirichlet_eps if port else 0.0
-        p["selection"]["sample"] = settings.sample
-        p["selection"]["temperature"] = (settings.sample_temperature_network if port
-                                         else settings.sample_temperature_offline)
+        p["noise"]["dirichlet_noise"] = settings.dirichlet_eps if port else 0.0
+        p["noise"]["sample"] = settings.sample
+        p["noise"]["selection_temperature"] = (settings.sample_temperature_network if port
+                                               else settings.sample_temperature_offline)
 
     cfg["training"]["games"] = run.games_per_matchup
     cfg["training"]["threads"] = settings.threads
