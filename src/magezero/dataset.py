@@ -258,31 +258,41 @@ class H5Graphs(Dataset):
     def hide_opponent_hand(self) -> None:
         """Each state as StateEncoder encodes it without perfectInfo: the cards in the hand of the player who isn't
         deciding (zone leaf HAND, owner edge to the player without IsDecisionPlayer) go, with their abilities, every
-        edge touching them and the leaves only they had. HandSize stays. Policy candidates always stay (the decider
-        sees what it chooses from), and so does a hidden card another entity refers to (e.g. a decision source)."""
+        edge touching them and the leaves only they had. HandSize stays. Policy candidates always stay whole (the
+        decider sees what it chooses from). A hidden card another entity refers to (a target, a decision source) stays
+        as StateEncoder adds it then: its node and name leaf, without its own other edges or its abilities; a stack
+        object's source card stays whole, as StateEncoder encodes it on the stack, but without a zone leaf (StateEncoder
+        gives it STACK)."""
         child, parent, label = self.edges()
         t = self.node_type
         decider = np.zeros(len(t), bool)
         decider[parent[self.ids[child] == feature_id("IsDecisionPlayer")]] = True
         in_hand = np.zeros(len(t), bool)
         in_hand[parent[(label == feature_id("zone")) & (self.ids[child] == feature_id("HAND"))]] = True
-        hidden = np.zeros(len(t), bool)
+        hand = np.zeros(len(t), bool)
         owner = (label == feature_id("owner")) & (t[parent] == NodeType.CARD)
-        hidden[parent[owner & in_hand[parent] & (t[child] == NodeType.PLAYER) & ~decider[child]]] = True
+        hand[parent[owner & in_hand[parent] & (t[child] == NodeType.PLAYER) & ~decider[child]]] = True
+        hand[self.cand_node + self.offsets[states_of(self.cand_offsets)]] = False
+        on_stack = np.zeros(len(t), bool)
+        on_stack[child[label == feature_id("CardSource")]] = True
+        on_stack &= hand
+        hand &= ~on_stack
         source = label == feature_id("source")
-        referred = (t[child] != NodeType.LEAF) & ~source  # another entity's edge to it
-        hidden[child[referred & (t[parent] != NodeType.LEAF)]] = False
-        hidden[parent[source & hidden[child]]] = True  # the hidden cards' abilities
-        hidden[self.cand_node + self.offsets[states_of(self.cand_offsets)]] = False
+        referred = np.zeros(len(t), bool)  # another entity's edge to it
+        referred[child[(t[child] != NodeType.LEAF) & (t[parent] != NodeType.LEAF) & ~source]] = True
+        stub = hand & referred
+        hidden = hand & ~referred
+        hidden[parent[source & hand[child]]] = True  # the hidden cards' abilities
 
-        edges = ~hidden[child] & ~hidden[parent]
+        edges = ~hidden[child] & ~hidden[parent] & ~(stub[parent] & (label != feature_id("name")))
+        edges &= ~(on_stack[parent] & (label == feature_id("zone")))
         keep = ~hidden
         keep[child[~edges]] = False  # leaves (and a hidden card's referents) lose an edge ...
         keep[child[edges]] = True    # ... and stay if any other edge still holds them
         keep |= t != NodeType.LEAF
         keep &= ~hidden
         self.keep_nodes(keep, edges)
-        print(f"hid {int(hidden.sum())} opponent hand cards and abilities: {int((~keep).sum())} nodes removed "
+        print(f"hid {int(hidden.sum())} opponent hand cards and abilities ({int(stub.sum())} cards kept as stubs): {int((~keep).sum())} nodes removed "
               f"({(~keep).mean():.1%}), {int((~edges).sum())} edges")
 
     def keep_nodes(self, keep: np.ndarray, edges: np.ndarray) -> None:
