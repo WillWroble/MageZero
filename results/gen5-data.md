@@ -856,6 +856,8 @@ Faeries vs the Pauper decks at perfect information). PIMC and hand hidden on bot
 No failed games.
 - With equal data, PIMC-greedy beats P2-1 under PIMC, also on P2-1's own deck (Faeries +6, ≈1.7 SE); PIMC-sampling
   is level with it. Sampled-move data is worse training data than most-visited-move data here.
+- In the end-to-end loop the result reverses: sampling at T 0.5 beats greedy generation 57.5-42.5 after 13 generations
+  (`e2e.md`, run 2's model 12 vs run 1's model 12, Dec 13). This test covers T 1.5 and a single training pass only.
 
 **PIMC-greedy vs P2-1 at perfect information** (Dec 3; no PIMC, hand visible on both seats, `h2h-pimc-greedy-vs-p21-pi`;
 PIMC-greedy now sees hand cards it never saw in training, P2-1 plays as trained):

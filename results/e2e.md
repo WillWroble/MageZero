@@ -274,5 +274,19 @@ priors on: `runpod/configs/h2h-<deck>.yml`, `MAX_PENDING=8`, XMage `8557c141`, 3
 
 No failed games.
 
-- The sampling-trained model wins, by 15 points (3 SE) over both mirrors. This reverses the Dec 2 PIMC test, where greedy
-  data won (55.3%), so in the full loop sampling during generation looks worth keeping.
+- The sampling-trained model wins, by 15 points (3 SE) over both mirrors. The test favours run 2: both seats play the
+  most-visited move, the regime run 2 trained in and run 1 did not. Run 2 also had an online opponent (run 1's model 2)
+  from gen 1, while run 1 played the offline search through gen 7.
+- Against their own yardstick the runs look level: model 11 vs model 2 scored 62.9% in both (run 1 sampling on both
+  seats, run 2 greedy on both). Run 2 got as good at beating model 2 in its own regime without getting as strong.
+- Why the Dec 2 test (`gen5-data.md`, PIMC-greedy vs PIMC-sampling, 55.3% for greedy) pointed the other way:
+  - Temperature: its sampling arm sampled at T 1.5 on both seats, enough to damage the games (PIMC-sampling skipped
+    9-14% of land drops in play, and its value head rated the skipped land as better in 76% of positions). Run 1
+    sampled at T 0.5 on the network seats, which mostly chooses among moves the search rates about equally.
+  - One shot vs a loop: Dec 2 trained once on strong players' games (P2-3 vs P2-2), where only move quality counts. In
+    the loop the model trains on its own games, and greedy play on both seats keeps it on the same lines.
+  - Size: the Dec 2 head-to-head was about 2 SE, all of it on Burn (60.5%; Faeries 50.0%).
+- Confounds: the runs also differ in opponent mix from gen 1 to gen 7 (above), and there is one seed per arm.
+- Conclusion: keep low-temperature sampling (T 0.5) in the loop; the Dec 2 result argues only against high temperatures.
+- Neither run approaches PIMC-greedy (one training pass on about 5,100 games of P2-3 vs P2-2): run 1's model 12 won
+  34.5% against it (above), so run 2's would likely do worse.
