@@ -20,8 +20,12 @@ two_way (--two-way): also each target -> its stack object (TargetedBy); each blo
 in place of the attacker -> blocker edge (blocker); and in a block assignment (CHOOSE_TARGET in DECLARE_BLOCKERS, every candidate an attacker or StopChoosing) each candidate
 attacker -> the blocker being decided (CandidateBlocker), instead of ROOT's DecisionSource edge to it.
 owns (--owns): also each owner edge's reverse, player -> card (Owns).
+blocked (--blocked): each blocker -> the attacker it blocks (blocked) in place of the attacker -> blocker edge.
+candidate_choice (--candidate-choice): as XMage graph-encoder-flat 9a2bcee5 encodes a target decision's options: each
+option -> the decision source (CandidateChoice; -> ROOT when the state has no DecisionSource edge). The options are the
+OptionPile cards, whose ROOT edges go, or else the decision's candidates (StopChoosing included when it is one).
 
-  PYTHONPATH=. python util/convert_tree.py OLD_DIR NEW_DIR [--two-way] [--owns]   (every .h5/.hdf5 under OLD_DIR, same relative paths)"""
+  PYTHONPATH=. python util/convert_tree.py OLD_DIR NEW_DIR [--two-way] [--owns] [--blocked] [--candidate-choice]   (every .h5/.hdf5 under OLD_DIR, same relative paths)"""
 import sys
 from pathlib import Path
 
@@ -46,7 +50,7 @@ def kinds(ids):
     return out
 
 
-def convert(s: dict, two_way: bool = False, owns: bool = False) -> dict:
+def convert(s: dict, two_way: bool = False, owns: bool = False, blocked: bool = False, candidate_choice: bool = False) -> dict:
     """One shard's arrays (KEYS and /game_offsets) in the old layout -> the same keys in the entity layout."""
     ids, values = s["/indices"].astype(np.int64), s["/values"].astype(np.int64)
     N = len(s["/row"])
@@ -193,6 +197,25 @@ def convert(s: dict, two_way: bool = False, owns: bool = False) -> dict:
         edge(source[cand_state[m]], cand[m], "CandidateBlocker")
         keep &= ~(ds & assign[node_state[parent]])
 
+    if blocked:
+        blocks = label == F("blocker")
+        edge(parent[blocks], child[blocks], "blocked")
+        keep &= ~blocks
+
+    if candidate_choice:
+        source = np.array(root_of)  # the decision source, else ROOT
+        ds = (pk == ROOT) & (label == F("DecisionSource"))
+        source[node_state[parent[ds]]] = child[ds]
+        pile = (pk == ROOT) & (label == F("OptionPile"))
+        has_pile = np.zeros(N, bool)
+        has_pile[node_state[child[pile]]] = True
+        edge(source[node_state[child[pile]]], child[pile], "CandidateChoice")
+        keep &= ~pile
+        cand_state = states_of(s["/policy_offsets"])
+        cand = s["/policy_node"].astype(np.int64) + s["/offsets"][cand_state]
+        m = (s["/row"][cand_state, 3] == 3) & ~has_pile[cand_state]
+        edge(source[cand_state[m]], cand[m], "CandidateChoice")
+
     c = np.concatenate([child[keep]] + [a[0] for a in add])
     p = np.concatenate([parent[keep]] + [a[1] for a in add])
     lbl = np.concatenate([label[keep]] + [a[2] for a in add])
@@ -232,14 +255,14 @@ def convert(s: dict, two_way: bool = False, owns: bool = False) -> dict:
     return out
 
 
-def convert_file(src: str, dst: str, two_way: bool = False, owns: bool = False) -> None:
+def convert_file(src: str, dst: str, **options) -> None:
     with h5py.File(src, "r") as f:
         s = {key: f[key][...] for key in KEYS + ("/game_offsets",)}
     problem = shard_problem(s)
     if problem:  # as H5Graphs skips them
         print(f"[warn] skipping inconsistent shard {src}: {problem}")
         return
-    out = convert(s, two_way, owns)
+    out = convert(s, **options)
     Path(dst).parent.mkdir(parents=True, exist_ok=True)
     with h5py.File(dst, "w") as f:
         for key, a in out.items():
@@ -251,6 +274,6 @@ if __name__ == "__main__":
     src, dst = Path(sys.argv[1]), Path(sys.argv[2])
     for f in sorted(list(src.rglob("*.h5")) + list(src.rglob("*.hdf5"))):
         try:
-            convert_file(str(f), str(dst / f.relative_to(src)), "--two-way" in sys.argv[3:], "--owns" in sys.argv[3:])
+            convert_file(str(f), str(dst / f.relative_to(src)), **{o[2:].replace("-", "_"): True for o in sys.argv[3:]})
         except (OSError, KeyError) as e:  # as H5Graphs skips them
             print(f"[warn] skipping unreadable shard {f}: {e}")
