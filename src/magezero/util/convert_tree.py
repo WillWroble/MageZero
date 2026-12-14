@@ -23,7 +23,8 @@ owns (--owns): also each owner edge's reverse, player -> card (Owns).
 blocked (--blocked): each blocker -> the attacker it blocks (blocked) in place of the attacker -> blocker edge.
 candidate_choice (--candidate-choice): as XMage graph-encoder-flat 9a2bcee5 encodes a target decision's options: each
 option -> the decision source (CandidateChoice; -> ROOT when the state has no DecisionSource edge). The options are the
-OptionPile cards, whose ROOT edges go, or else the decision's candidates (StopChoosing included when it is one).
+OptionPile cards, whose ROOT edges go, or else the decision's candidates (StopChoosing included when it is one); in a
+block assignment also every other attacking creature, as XMage offers them all and the search prunes illegal blocks.
 
   PYTHONPATH=. python util/convert_tree.py OLD_DIR NEW_DIR [--two-way] [--owns] [--blocked] [--candidate-choice]   (every .h5/.hdf5 under OLD_DIR, same relative paths)"""
 import sys
@@ -173,26 +174,31 @@ def convert(s: dict, two_way: bool = False, owns: bool = False, blocked: bool = 
     edge(leaf_of["player"][node_state[parent[pname]]], parent[pname], "name")
     keep &= ~((ids[child] == F("CanPlayLand")) & ~active[parent])
 
+    cand_state = states_of(s["/policy_offsets"])
+    cand = s["/policy_node"].astype(np.int64) + s["/offsets"][cand_state]
+    attacking = np.zeros(len(ids), bool)
+    attacking[parent[ids[child] == F("Attacking")]] = True
+
+    def block_assignments():
+        """Per state: a block assignment (CHOOSE_TARGET in DECLARE_BLOCKERS, every candidate an attacker or StopChoosing)."""
+        stop_node = np.zeros(len(ids), bool)
+        stop_node[parent[named & (ids[child] == F("StopChoosing"))]] = True
+        blockers_step = np.zeros(N, bool)
+        blockers_step[node_state[parent[(pk == ROOT) & (ids[child] == F("DECLARE_BLOCKERS"))]]] = True
+        n_att = np.bincount(cand_state, attacking[cand], minlength=N)
+        n_other = np.bincount(cand_state, ~attacking[cand] & ~stop_node[cand], minlength=N)
+        return (s["/row"][:, 3] == 3) & blockers_step & (n_att > 0) & (n_other == 0)
+
     if two_way:
         aimed = (pk == "STACK_OBJECT") & ~leaf_c & np.isin(label, [F(f"TARGET@{i}") for i in range(10)])
         edge(parent[aimed], child[aimed], "TargetedBy")
         blocks = label == F("blocker")
         edge(parent[blocks], child[blocks], "Blocked")
         keep &= ~blocks
-        cand_state = states_of(s["/policy_offsets"])
-        cand = s["/policy_node"].astype(np.int64) + s["/offsets"][cand_state]
-        attacking = np.zeros(len(ids), bool)
-        attacking[parent[ids[child] == F("Attacking")]] = True
-        stop_node = np.zeros(len(ids), bool)
-        stop_node[parent[named & (ids[child] == F("StopChoosing"))]] = True
-        blockers_step = np.zeros(N, bool)
-        blockers_step[node_state[parent[(pk == ROOT) & (ids[child] == F("DECLARE_BLOCKERS"))]]] = True
         source = np.full(N, -1)
         ds = (pk == ROOT) & (label == F("DecisionSource"))
         source[node_state[parent[ds]]] = child[ds]
-        n_att = np.bincount(cand_state, attacking[cand], minlength=N)
-        n_other = np.bincount(cand_state, ~attacking[cand] & ~stop_node[cand], minlength=N)
-        assign = (s["/row"][:, 3] == 3) & blockers_step & (n_att > 0) & (n_other == 0) & (source >= 0)
+        assign = block_assignments() & (source >= 0)
         m = assign[cand_state] & attacking[cand]
         edge(source[cand_state[m]], cand[m], "CandidateBlocker")
         keep &= ~(ds & assign[node_state[parent]])
@@ -211,10 +217,12 @@ def convert(s: dict, two_way: bool = False, owns: bool = False, blocked: bool = 
         has_pile[node_state[child[pile]]] = True
         edge(source[node_state[child[pile]]], child[pile], "CandidateChoice")
         keep &= ~pile
-        cand_state = states_of(s["/policy_offsets"])
-        cand = s["/policy_node"].astype(np.int64) + s["/offsets"][cand_state]
         m = (s["/row"][cand_state, 3] == 3) & ~has_pile[cand_state]
         edge(source[cand_state[m]], cand[m], "CandidateChoice")
+        # a block assignment's options are every attacking creature, as XMage lists them; the recorded candidates
+        # hold only those the search kept (an attacker this blocker can't block is pruned)
+        att = np.flatnonzero(attacking & block_assignments()[node_state])
+        edge(source[node_state[att]], att, "CandidateChoice")
 
     c = np.concatenate([child[keep]] + [a[0] for a in add])
     p = np.concatenate([parent[keep]] + [a[1] for a in add])
