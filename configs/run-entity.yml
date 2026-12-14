@@ -2,7 +2,7 @@
 # opponents (the offline search drawing its deck, as in run 1 before 5c37281), matchup seed, games, curriculum and
 # training recipe; the architecture is graph-encoder-flat's NetGraph.
 
-name: pauper-e2e-entity
+name: pauper-e2e-entity-2
 decks: [Pauper-Affinity, Pauper-Burn, Pauper-CawGates, Pauper-Elves, Pauper-Faeries, Pauper-Rally, Pauper-Spy,
         Pauper-Wildfire]
 opponents: [offline, previous, current]  # offline search; the model before last; the latest model
