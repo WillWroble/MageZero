@@ -25,7 +25,7 @@ encoder and departs from it in places.
 | Containment edges cut; pointer and candidate edges kept | Cutting the whole containment tree costs .0007 value and .001 priority KL and trains 26% faster; cutting pointer edges too costs 3 points of target top-1. In the self-play loop the canonical encoder beats the full tree on every head: value .051 against .057, target KL .093 against .107. |
 | Holds on-policy, in another engine | Under one PPO recipe in mtg-kernel, against that engine's own network (net-8) at block 175: 67.8% against 58.6% vs g115, 60.8% against 48.9% vs Basilisk 1, 43.2% against 30.1% vs Basilisk 2. |
 | Beats an MLP at matched parameters | 2.5M against 2.3M parameters: value .0392 against .0426, priority KL .0556 against .0580, target KL .0438 against .0494. In play at full size: +6.6 to +11.4 points. |
-| Beats a plain transformer over entity tokens at matched parameters | 9.1M against 9.0M: value .036 / .034 against .038 / .037, priority KL .045 against .050, priority top-1 .816 against .799. |
+| Beats a plain transformer over entity tokens | Down-down at matched parameters (9.1M against 9.0M): value .036 / .034 against .038 / .037, priority KL .045 against .050, priority top-1 .816 against .799. The final 2.45M model on the same test set: value .031, priority KL .042. |
 
 **Contents.** [1 Design](#1-design) · [2 Encoder](#2-encoder) · [3 Network](#3-network) · [4 Training](#4-training)
 · [5 Primary results](#5-primary-results) · [6 Supplementary findings](#6-supplementary-findings)
@@ -623,13 +623,19 @@ d256, ≈1.5M Faeries states, 4 epochs, legal-only loss, held-out mirror test se
 | model | parameters | value | priority KL | priority top-1 |
 |---|---|---|---|---|
 | entity transformer | 9.04M | .038 / .037 | .050 / .051 | .799 / .794 |
-| **down-down GNN** | 9.12M | **.036 / .034** | **.045 / .046** | **.816 / .814** |
+| down-down GNN, same recipe | 9.12M | .036 / .034 | .045 / .046 | .816 / .814 |
+| **down-down GNN, final recipe (P2-1)** | 2.45M | **.031** | **.042** | not logged on this set |
+
+The first two rows differ only in the network. The third is the best model on the same test set (both seats
+pooled): a quarter of the parameters, but also the later recipe (12 epochs, cosine, small init, leaf dropout),
+which the entity transformer never received. Against it the entity transformer is 21% worse on value and 20% worse
+on priority KL.
 
 An MLP trained on the same data reached .041 on value on this test set (.035 for the GNN it was paired with); on
 a 0.4M-state subset the MLPs reached priority KL .053-.054 and top-1 .789-.790.
 
-Both were also warm-started through three more generations of data (4.4M states), there against ver15, a GNN that
-still had up passes. The entity transformer was worse on value on 12 of 14 held-out sets and on priority KL on 13,
+A weaker, earlier comparison: the entity transformer was also warm-started through three more generations of
+data (4.4M states) next to ver15, which is an **up-up** GNN, not the down-down design. The entity transformer was worse on value on 12 of 14 held-out sets and on priority KL on 13,
 typically by .002-.006: on the latest self-play games .046 against .040 value and .061 against .055 priority; on
 hidden-hand states .065 against .060 and .098 against .085. It was not tested in play.
 
