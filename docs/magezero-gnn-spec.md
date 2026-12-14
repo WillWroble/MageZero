@@ -716,7 +716,7 @@ then legal-only seeds 0 / 1.
 | Value read from ROOT | No change from CLS (.036 / .033). | n/a |
 | Cross-entropy value loss | .0388 against .0384 for MSE. | MSE |
 | Value-label discount (search data) | 0.95 against 0.92 in play: Burn 45.5% against 58.0%, Faeries 74.0% against 79.0%. Higher discounts overfit earlier. | 0.92 |
-| Heuristic value labels, 20% of samples | Held-out value +.002 to +.004 on network games, better on heuristic-search games (up to −.006); level head-to-head (51.3% ± 2.5); fewer skipped land drops (6.4% against 9.9%). | used in the loop |
+| Heuristic value labels, 20% of samples | Held-out value +.002 to +.004 on network games, better on heuristic-search games (up to −.006). In play against its control: 48.4% ± 0.9 over 3,200 games (level or slightly behind), with fewer skipped early land drops (9.7% against 11.0%). A trade of a little strength for stable land play; not isolated inside the loop. | used in the loop |
 
 ### 6.4 Structure
 
