@@ -123,7 +123,11 @@ the search's most-visited move. A / B = first / second seat of the Faeries mirro
 
 ### 5.1 Down-down vs up-up
 
-d256, 9.1M, 1.5M states, 4 epochs, seed 0; only the pass direction differs.
+Only the pass direction differs within each table. Priority KL and top-1 are always scored over the legal
+candidates, whichever loss the model was trained with.
+
+**Trained with the all-node policy loss** (softmax over every node of the head's type; d256, 9.1M, 1.5M states,
+4 epochs, seed 0; mirror test set):
 
 | passes | value A / B | priority KL | priority top-1 |
 |---|---|---|---|
@@ -131,8 +135,17 @@ d256, 9.1M, 1.5M states, 4 epochs, seed 0; only the pass direction differs.
 | up, down | .034 / .032 | .069 / .066 | |
 | **down, down** | .034 / .033 | **.068 / .068** | **.782 / .774** |
 
-The table uses the all-node policy loss. Under the final recipe (legal-only loss, d128, one seed): down-down value
-.0329, priority KL .056; up-up .0357, .065.
+**Trained with the legal-only policy loss** (the loss the design uses; final recipe, d128, 1.2M states, 12 epochs,
+seed 0; held-out games):
+
+| passes | value | priority KL |
+|---|---|---|
+| up, up | .0357 | .065 |
+| **down, down** | **.0329** | **.056** |
+
+The gain is much larger under the all-node loss, where the up-up model also has to learn legality (26% of its
+probability went to illegal nodes). Under the legal-only loss it is 8% on value and 14% on priority KL, from one
+pair of runs.
 Burn land drops skipped (Pass as top move, first three drops): down-down 19%, up-up 55-58%. Variants and caveats: S1.
 
 ### 5.2 Cutting containment; the edges that matter
@@ -192,13 +205,17 @@ value / priority KL):
 
 Worse on value on 12 of 14 sets and on priority on 13 of 14.
 
-**Then down-down over up-up** (§5.1; same size and data, mirror test set):
+**Then down-down over up-up** (§5.1; same size and data within each pair):
 
-| | value | priority KL | priority top-1 |
-|---|---|---|---|
-| up-up GNN | .037 / .032 | .173 / .171 | .654 / .647 |
-| down-down GNN | .034 / .033 | .068 / .068 | .782 / .774 |
-| down-down, final recipe (P2-1) | .031 | .041 / .042 | .827 / .819 |
+| policy loss | passes | value | priority KL | priority top-1 |
+|---|---|---|---|---|
+| all-node | up, up | .037 / .032 | .173 / .171 | .654 / .647 |
+| all-node | down, down | .034 / .033 | .068 / .068 | .782 / .774 |
+| legal-only | up, up | .0357 | .065 | |
+| legal-only | down, down | .0329 | .056 | |
+
+Final recipe (down-down, legal-only, P2-1) on the mirror test set: value .031, priority KL .041 / .042, top-1
+.827 / .819. The baselines above were all trained with the legal-only loss.
 
 So the baselines sit below up-up, and down-down sits above it. The only direct row: entity transformer .038 / .037,
 .050 / .051, .799 / .794 against down-down d256 .036 / .034, .045 / .046, .816 / .814 on the same data (S4).
