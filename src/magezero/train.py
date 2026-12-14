@@ -7,10 +7,10 @@ import shutil
 import numpy as np
 import torch
 from torch import optim
-from torch.utils.data import DataLoader
+from torch.utils.data import DataLoader, Subset
 
 import test
-from model import (NetGraph, NodeType, load_checkpoint, load_model, losses, accumulate, averages, decision_states, POLICY_HEADS,
+from model import (ActionType, NetGraph, NodeType, load_checkpoint, load_model, losses, accumulate, averages, decision_states, POLICY_HEADS,
                    AMP, DEVICE, EMBED_STD, GLOBAL_MAX)
 from dataset import H5Graphs, collate_batch, read_split, parse_td, BATCH_SIZE
 from vocab import FeatureVocab, feature_id, initial_rows, kept_feature_ids
@@ -33,6 +33,7 @@ def train(
         resume: str = None,
         min_lr: float = None,
         p_heuristic: float = 0.0,
+        targets_only: bool = False,
 ):
     train_shards, val_shards = read_split(f"{out}/split.txt")
     ds = H5Graphs(train_shards, hide_opponent_hand=hide_opponent_hand, td=td)
@@ -53,6 +54,9 @@ def train(
               f"corr with the labels {np.corrcoef(ds.heuristic, ds.row[:, 0])[0, 1]:+.3f}")
     ds.apply_vocab(vocab, edge_vocab)
     val_sets = test.val_loaders(val_shards, vocab, edge_vocab, hide_opponent_hand, td)
+    if targets_only:
+        ds = Subset(ds, np.flatnonzero(ds.row[:, 3] == ActionType.CHOOSE_TARGET.value))
+        print(f"--targets-only: training on {len(ds)} CHOOSE_TARGET states")
 
     train_loop(out, epochs, steps, model, ds, val_sets, vocab, edge_vocab, hide_opponent_hand, lr, val_every, only,
                start_epoch, opt_state, min_lr)
@@ -132,6 +136,8 @@ def train_loop(out, epochs, steps, model, ds, val_sets, vocab, edge_vocab, hide_
     opt = optim.Adam(model.parameters(), lr=lr)
     if opt_state:
         opt.load_state_dict(opt_state)
+        for group in opt.param_groups:  # the checkpoint's optimizer state carries its last lr: use --lr
+            group["lr"] = lr
     decay = None
     if min_lr is not None:  # a resumed run's schedule starts again from the base lr and steps through its epochs so far
         for group in opt.param_groups:
@@ -212,6 +218,7 @@ if __name__ == "__main__":
                                                  "(dataset.td_labels) instead of the stored ones; first:W = a per-game discount giving the result "
                                                  "weight W at the first state; mix:A = A * result + (1 - A) * root value, no TD; abs = |stored label|")
     parser.add_argument("--only", choices=("value", "policy"), help="train only the value or only the policy losses (all still reported)")
+    parser.add_argument("--targets-only", action="store_true", help="train only on CHOOSE_TARGET states (validation unchanged)")
     parser.add_argument("--resume", help="continue the run that saved this checkpoint (weights, optimizer state, epoch "
                                          "count) for --epochs more epochs, saving into --model")
     parser.add_argument("--val-every", type=int, help="also validate every N steps and save model-e<epoch>-s<step>.pt.gz")
@@ -220,4 +227,4 @@ if __name__ == "__main__":
     test.log_to(f"{args.model}/train.log")
     if args.seed is not None:
         torch.manual_seed(args.seed)
-    train(args.model, args.epochs, args.steps, args.checkpoint, args.arch, args.hide_opponent_hand, args.lr, args.td, args.val_every, args.only, args.resume, args.min_lr, args.p_heuristic)
+    train(args.model, args.epochs, args.steps, args.checkpoint, args.arch, args.hide_opponent_hand, args.lr, args.td, args.val_every, args.only, args.resume, args.min_lr, args.p_heuristic, args.targets_only)
