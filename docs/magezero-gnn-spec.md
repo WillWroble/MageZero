@@ -4,7 +4,7 @@ A policy/value network for Magic: The Gathering, and the state encoding it reads
 graph of game entities; the network is two rounds of typed local attention along that graph's edges followed by two
 layers of global attention, about 2.1M parameters. It was developed on MCTS search data (AlphaZero-style, in XMage)
 and then trained on-policy with PPO in a second engine (mtg-kernel) with no architectural change, so this document
-keeps to what is independent of the RL algorithm: the encoder, the network, and the optimisation settings both
+keeps to what is independent of the RL algorithm: the encoder, the network, and the optimization settings both
 setups needed.
 
 **Canonical implementation.** Where this document and the code disagree, the code wins.
@@ -147,7 +147,7 @@ and the training example.
   ordered pair of nodes: a second label for the same pair overwrites the first (a permanent whose owner is also its
   controller has one edge, labelled `controller`; when they differ, both edges exist). Leaf edges are labelled
   `NONE` except `name`, `zone`, `static` (printed, as opposed to current, types and names) and `ExileZone`.
-- **Serialisation** (`FeatureGraph.getGraphArrays`): nodes in a deterministic order, as `ids[n]`, `values[n]`,
+- **Serialization** (`FeatureGraph.getGraphArrays`): nodes in a deterministic order, as `ids[n]`, `values[n]`,
   `edgeChild[e]`, `edgeParent[e]`, `edgeLabel[e]`, where the parent is the reader. Indices are local to the state.
 - **Size.** About 230-250 nodes per Pauper state: 2 players, ≈10 permanents, ≈23 cards, ≈53 abilities, ≈150 leaves.
   The global layers see only the ≈90 typed nodes.
@@ -157,8 +157,8 @@ and the training example.
 | node | leaves | reads (edge label → target) |
 |---|---|---|
 | **ROOT** | step, `TurnNumber`, decision type, decision text, `StackSize`, day/night | `DecisionSource` → the object asking for the choice; `ChoicePile` / `KeyChoicePile` / `AmountPile` / `TriggerOrderOptionPile` → that decision's option nodes |
-| **PLAYER** | `IsDecisionPlayer`, `IsActivePlayer`, `LifeTotal`, `HandSize`, `LibrarySize`, `GraveyardSize`, `BattlefieldSize`, `CanPlayLand`, mana pool by colour, counters, per-turn counts (spells cast, life gained and lost, tokens created), `InPayManaMode`, `Activating`; the picks made so far in a multi-part decision | `TARGET@k` → targets picked so far in the decision in progress; `attachment` → permanents attached to the player |
-| **CARD** (hand, graveyard, exile, the card behind a stack object, revealed options) | name, card types, subtypes, colours, mana cost symbols, `ManaValue`, counters, zone (`HAND`, `GRAVEYARD`, `EXILED`, `STACK`, `COMMAND`), exile pile name | `owner` → player; `CandidateChoice` → the decision source, when the card is an option |
+| **PLAYER** | `IsDecisionPlayer`, `IsActivePlayer`, `LifeTotal`, `HandSize`, `LibrarySize`, `GraveyardSize`, `BattlefieldSize`, `CanPlayLand`, mana pool by color, counters, per-turn counts (spells cast, life gained and lost, tokens created), `InPayManaMode`, `Activating`; the picks made so far in a multi-part decision | `TARGET@k` → targets picked so far in the decision in progress; `attachment` → permanents attached to the player |
+| **CARD** (hand, graveyard, exile, the card behind a stack object, revealed options) | name, card types, subtypes, colors, mana cost symbols, `ManaValue`, counters, zone (`HAND`, `GRAVEYARD`, `EXILED`, `STACK`, `COMMAND`), exile pile name | `owner` → player; `CandidateChoice` → the decision source, when the card is an option |
 | **PERMANENT** | everything a card has (zone `BATTLEFIELD`), current types and subtypes, `Tapped`, `SummoningSick`, `CanAttack`, `CanBlock`, `Attacking`, `PassedInCombat`, `Damage`, `Power`, `Toughness`, status flags (flipped, monstrous, ...) | `controller` / `owner` → player; `blocked` → the attacker it blocks; `defender` → the player or permanent it attacks; `attachment`, `imprinted`, `paired`, `ExileSource` → the linked objects; `CandidateChoice` → the decision source |
 | **STACK_OBJECT** | rules text, `Depth` in the stack, `Kicks`, `XValue`, cost tags, chosen modes' text | `controller` → player; `CardSource` → its card; `TARGET@i` → each target of its i-th target slot |
 | **ABILITY** | name (rules text), cost symbols and other costs, effect text of each available mode, `ManaAbility`, `CanActivate`, trigger event, `ReachedTriggerLimit`, `UsedAlready`, met watcher conditions | `source` → the card, permanent or player it belongs to |
@@ -171,7 +171,7 @@ Notes for a port:
 - **Text is a feature.** Effect text, cost text and decision text are hashed whole, with object ids stripped. Two
   cards with the same ability text share that leaf.
 - **Special option nodes** have a name leaf and nothing else: `PassAbility` (ABILITY) and `StopChoosing` (CARD,
-  "finish choosing targets"). A choice among strings (a colour, a mode) is one ABILITY node per option
+  "finish choosing targets"). A choice among strings (a color, a mode) is one ABILITY node per option
   (`<option>Name` plus a `Choice` or `KeyChoice` leaf); a choice of amount is one ABILITY node per value
   (`Amount@i`, with an `AmountChoice` leaf); triggers waiting to be ordered are ABILITY nodes with their usual
   leaves and `source` edge.
@@ -301,7 +301,7 @@ its policy distribution and the same value head as its critic.
 
 A node's local outputs depend only on the subgraph reachable from it, and with this encoder that subgraph is small
 (an ability: its leaves, its card, the card's player). The encoder computes a 64-bit hash of each node's subgraph
-(`FeatureGraph.getStateHash`, 16 rounds of neighbour mixing); the server keeps the local outputs of nodes it has
+(`FeatureGraph.getStateHash`, 16 rounds of neighbor mixing); the server keeps the local outputs of nodes it has
 seen in a GPU table keyed by that hash and runs the local layers only for new nodes (`cache.py`). The global layers
 always run. Measured effect is in §6.5.
 
@@ -313,7 +313,7 @@ always run. Measured effect is in §6.5.
 
 | | value |
 |---|---|
-| optimiser | Adam, no weight decay, mixed precision on GPU |
+| optimizer | Adam, no weight decay, mixed precision on GPU |
 | minibatch | 64 states (search data) or 64 decisions (PPO) |
 | learning rate | 1e-4 from random init; 3e-5 when warm-starting on new data |
 | schedule | cosine to 1e-5 over the run |
@@ -322,7 +322,7 @@ always run. Measured effect is in §6.5.
 
 ### 4.2 Search data (AlphaZero-style)
 
-- **Policy target:** the search's visit counts over the candidates, normalised.
+- **Policy target:** the search's visit counts over the candidates, normalized.
 - **Value target:** the game result blended back through the game with the search's own root values:
   `label_i = 0.92 · label_{i+1} + 0.08 · rootvalue_i`, starting from ±1 at the end.
 - **From random init on a fixed set (≈1.2M states):** 12 epochs, lr 1e-4 → 1e-5, leaf dropout 0.2.
@@ -412,7 +412,7 @@ Up-up leads for three epochs and then overfits. Down-down is .003 better on valu
 | four passes: up, up, down, down | .0344 / .0345 | worse (.0322 / .0318); overfits from epoch 5-8 |
 | pointer edges kept in their original direction inside down passes | .0322 / .0318, target top-1 .836 / .833 | level (.0322 / .0318, .835 / .835) |
 
-**In behaviour.** The earlier up-up models learned to skip land drops. Piloting Burn against the heuristic search
+**In behavior.** The earlier up-up models learned to skip land drops. Piloting Burn against the heuristic search
 (300 simulations, 200 games):
 
 | model | Pass is the search's top move on the first three land drops | win rate |
@@ -427,7 +427,7 @@ four decks where both have game records, at the same win rate over 8 decks (63.8
 
 **Caveats.** One seed per row in the first table. All direction experiments ran on the tree encoder: the canonical
 network is down-down by construction, and an up variant of it (edges reversed in the encoder) was never trained. A
-counterfactual probe of land judgement (does the value rise when a skipped land is played?) favoured down-down on
+counterfactual probe of land judgment (does the value rise when a skipped land is played?) favored down-down on
 average (59% against 43% over 40 checkpoints) but ranged 15-90% within each group, so it is not evidence on its own.
 
 ### 5.2 Cutting containment, and the edges that matter
@@ -681,7 +681,7 @@ One line each: what was tried, what happened, what the canonical recipe does. Un
 first-generation data (≈1.2M states), d128, held-out value on held-out games, runs listed as all-node seeds 0 / 1
 then legal-only seeds 0 / 1.
 
-### 6.1 Optimisation and regularisation
+### 6.1 Optimization and regularization
 
 | finding | evidence | recipe |
 |---|---|---|
@@ -694,15 +694,15 @@ then legal-only seeds 0 / 1.
 | Averaging the last 4 checkpoints | −.0008 to −.0018 on every run. Does not remove seed dependence. | optional, unused |
 | **Warm start from the previous model** | On new data at 3e-5 against 1e-4: 1e-4 is worse for most of the first epoch (up to +.0024 value) and forgets more of the old data (.038 against .036). The first model to beat its predecessor in play used a 3e-5 warm start. In the loop the best epoch of a warm start was the 2nd or 3rd in almost every generation, the three within .002. Train on all games so far: a model warm-started on its newest games only forgot the older ones and lost 6.5 points on one deck. A warm start must keep the architecture; only leaf dropout may change. | 3e-5 → 1e-5, 3 epochs, full buffer |
 | **Choosing the checkpoint** | Two runs of one recipe that differed only in data order diverged after epoch 1 to .0422 and .0386, and to 42.6% and 48.8% in play. | lowest held-out value, validated every 10-20K steps |
-| Training the value head alone | Reaches the joint model's best value in 2 epochs, then overfits (train .026, held-out .042). The policy losses regularise the value. | train all heads together |
+| Training the value head alone | Reaches the joint model's best value in 2 epochs, then overfits (train .026, held-out .042). The policy losses regularize the value. | train all heads together |
 
 ### 6.2 Inputs
 
 | finding | evidence | recipe |
 |---|---|---|
-| **Masking player names** | With seat names in the input and a legal-only loss, the network memorised value by seat: train .032, held-out .073. Without names: .035, and the best priority KL to that point (.045). An earlier model predicted +0.76 for every first-seat state of an unseen mirror (MSE 0.86-0.95, against 0.040-0.044 without names). | both players are named `player` |
+| **Masking player names** | With seat names in the input and a legal-only loss, the network memorized value by seat: train .032, held-out .073. Without names: .035, and the best priority KL to that point (.045). An earlier model predicted +0.76 for every first-seat state of an unseen mirror (MSE 0.86-0.95, against 0.040-0.044 without names). | both players are named `player` |
 | **Zones as a feature** | Level with zone nodes (§5.2a). | no zone nodes |
-| **Numbers as a scale** | value/20 times one vector, against 32 learned buckets: level on held-out value within noise (.0317-.0322 in the full recipe) and ordered by construction. Bucket rows learned no order at the old init (cosine between neighbours .04-.08). | scalar |
+| **Numbers as a scale** | value/20 times one vector, against 32 learned buckets: level on held-out value within noise (.0317-.0322 in the full recipe) and ordered by construction. Bucket rows learned no order at the old init (cosine between neighbors .04-.08). | scalar |
 | **Hidden hand** | On hidden-hand states the d256 GNN's value error was half the MLP's (.055-.065 against .118-.122). | encode what the decider sees |
 | Extra global register tokens (4) | Best single-seed mirror-test value (.031 / .029), within noise. | unused |
 
@@ -748,7 +748,7 @@ then legal-only seeds 0 / 1.
   trained and tested on the same games.
 - **Totals hide combat.** The only real regression of the entity encoder (§5.2b) was invisible in the totals. Report
   stack, attack and block decisions separately.
-- **Single probes are noisy.** The land-judgement probe moved 70 points between two trainings of one configuration.
+- **Single probes are noisy.** The land-judgment probe moved 70 points between two trainings of one configuration.
 - **Seed noise** on the summed validation loss is about 0.04 at d256.
 
 ---
