@@ -21,11 +21,11 @@ encoder and departs from it in places.
 
 | design decision | headline evidence |
 |---|---|
-| Entities read their context ("down-down"), not their contents | Same network and data, only the pass direction changed: priority KL .17 → .068, priority top-1 .66 → .78, value .037 / .033 → .034 / .033. Early land drops skipped a third as often. |
+| Entities read their context ("down-down"), not their contents | Same network and data, only the pass direction changed (all-node policy loss): priority KL .17 → .068, priority top-1 .66 → .78, value .037 / .033 → .034 / .033. Early land drops skipped a third as often. Under the final legal-only loss the one same-recipe pair gives value .0329 against .0357 and priority KL .056 against .065. |
 | Containment edges cut; pointer and candidate edges kept | Cutting the whole containment tree costs .0007 value and .001 priority KL and trains 26% faster; cutting pointer edges too costs 3 points of target top-1. In the self-play loop the canonical encoder beats the full tree on every head: value .051 against .057, target KL .093 against .107. |
 | Holds on-policy, in another engine | Under one PPO recipe in mtg-kernel, against that engine's own network (net-8) at block 175: 67.8% against 58.6% vs g115, 60.8% against 48.9% vs Basilisk 1, 43.2% against 30.1% vs Basilisk 2. |
 | Beats an MLP at matched parameters | 2.5M against 2.3M parameters: value .0392 against .0426, priority KL .0556 against .0580, target KL .0438 against .0494. In play at full size: +6.6 to +11.4 points. |
-| Beats a plain transformer over entity tokens | Down-down at matched parameters (9.1M against 9.0M): value .036 / .034 against .038 / .037, priority KL .045 against .050, priority top-1 .816 against .799. The final 2.45M model on the same test set: value .031, priority KL .042. |
+| Ahead of a plain transformer over entity tokens, without a clean pair | Entity transformer (9.0M): value .038 / .037, priority KL .050, top-1 .799. Down-down GNN with names masked (9.1M): .036 / .034, .045, .816; final 2.45M model: .031, .042, .827. The transformer kept player names and the early recipe, so this is not an isolated comparison. |
 
 **Contents.** [1 Design](#1-design) · [2 Encoder](#2-encoder) · [3 Network](#3-network) · [4 Training](#4-training)
 · [5 Primary results](#5-primary-results) · [6 Supplementary findings](#6-supplementary-findings)
@@ -389,12 +389,26 @@ head's type.
 
 - **The gain is in the policy.** One down pass cuts priority KL by 60% and adds 11 points of top-1. Value moves
   by .003 at most, and reading it from the player tokens (§6.3) is worth as much again.
+- **The gap is there from the first epoch** (priority KL .08 against .20).
 - **Why.** Under up passes an ability's token is built from its own text. Whether its card is in hand or on the
   battlefield, tapped, or the opponent's reaches it only through the global layers. A down pass gives the ability
-  its card, and the card its zone and player, before the global layers run.
+  its card, and the card its zone and player, before the global layers run. With this loss the up-up model spent
+  capacity on legality and still put 26% of its probability on illegal nodes.
 
-**Does the gain survive the legal-only loss?** Masking illegal options removes part of what the down pass was
-doing, so the fair test is at the final recipe (d128, legal-only loss, 12 epochs):
+**How much of that is direction once the loss is legal-only?** Less, and it is not cleanly measured. The
+legal-only loss (§6.3) removes the legality problem by itself: an up-up GNN trained with it already reached priority
+KL .052 and top-1 .795 (a smaller training set, names kept), and down-down with the legal-only loss and names kept
+is at .052 / .055 and .800 / .794. The further gains came with later steps of the recipe, none of which has an up-up
+twin:
+
+| step (mirror test set, first / second player) | priority KL | priority top-1 |
+|---|---|---|
+| up-up, all-node loss | .173 / .171 | .654 / .647 |
+| down-down, all-node loss | .068 / .068 | .782 / .774 |
+| + player-token value, legal-only loss, names masked | .045 / .046 | .816 / .814 |
+| final recipe (d128, small init, scalar values, cosine, leaf dropout) | .041 / .042 | .827 / .819 |
+
+The one same-recipe pair under the legal-only loss (final recipe, d128, one seed):
 
 | | value | priority KL | train value at the end |
 |---|---|---|---|
@@ -423,7 +437,9 @@ Up-up leads for three epochs and then overfits. Down-down is .003 better on valu
 | down-down + player value, first-generation data only | 24.1% | 46.0% |
 
 Against the up-up model trained on the same data (v4), down-down + player value skipped about half as often on the
-four decks where both have game records, at the same win rate over 8 decks (63.8% against 63.6%, 1,600 games each).
+four decks where both have game records, at the same win rate over 8 decks (63.8% against 63.6%, 1,600 games each,
+on different engine builds). Nothing measured shows down-down winning more games than up-up by itself; the up-up
+control on the final recipe was never run.
 
 **Caveats.** One seed per row in the first table. All direction experiments ran on the tree encoder: the canonical
 network is down-down by construction, and an up variant of it (edges reversed in the encoder) was never trained. A
@@ -618,18 +634,22 @@ have.
 
 #### a. Down-down GNN against the entity transformer, matched size and data
 
-d256, ≈1.5M Faeries states, 4 epochs, legal-only loss, held-out mirror test set (first / second player).
+d256 unless noted, ≈1.5M Faeries states, 4 epochs, legal-only loss, held-out mirror test set (first / second
+player). The entity transformer was trained once, with player names in its input.
 
-| model | parameters | value | priority KL | priority top-1 |
-|---|---|---|---|---|
-| entity transformer | 9.04M | .038 / .037 | .050 / .051 | .799 / .794 |
-| down-down GNN, same recipe | 9.12M | .036 / .034 | .045 / .046 | .816 / .814 |
-| **down-down GNN, final recipe (P2-1)** | 2.45M | **.031** | **.042** | not logged on this set |
+| model | names | parameters | value | priority KL | priority top-1 |
+|---|---|---|---|---|---|
+| entity transformer | kept | 9.04M | .038 / .037 | .050 / .051 | .799 / .794 |
+| down-down GNN | kept | 9.12M | .076 / .070 | .052 / .055 | .800 / .794 |
+| down-down GNN | masked | 9.12M | .036 / .034 | .045 / .046 | .816 / .814 |
+| **down-down GNN, final recipe (P2-1)** | masked | 2.45M | **.031** | **.042** | .827 / .819 |
 
-The first two rows differ only in the network. The third is the best model on the same test set (both seats
-pooled): a quarter of the parameters, but also the later recipe (12 epochs, cosine, small init, leaf dropout),
-which the entity transformer never received. Against it the entity transformer is 21% worse on value and 20% worse
-on priority KL.
+- **No clean pair exists.** With names kept the two are level on policy, and the down-down GNN's value collapses
+  (it memorizes value by seat, §6.2) where the entity transformer's does not. The GNN leads only once names are
+  masked, and the entity transformer was never retrained without names or with the final recipe.
+- Against the final model the entity transformer is about 20% worse on value and on priority KL with four times
+  the parameters, but the two differ in names, recipe and epochs as well as in architecture.
+- Its 15 global layers cost about 7 times the GNN's global-attention compute.
 
 An MLP trained on the same data reached .041 on value on this test set (.035 for the GNN it was paired with); on
 a 0.4M-state subset the MLPs reached priority KL .053-.054 and top-1 .789-.790.
@@ -716,7 +736,7 @@ then legal-only seeds 0 / 1.
 
 | finding | evidence | recipe |
 |---|---|---|
-| **Legal-only policy loss** | Softmax over legal candidates, against every node of the head's type: non-Pass priority top-1 .452 → .864, priority KL .190 → .052, target KL .074 → .063. Masking only at test time does not help (.432 → .440). In play at d256, two independent pairs, 600 games per test: 76.5% against 71.2% against the heuristic search, 54.0% head-to-head. At d128 the two are level (75.0%, 75.3%). Needs names masked (§6.2). | legal-only |
+| **Legal-only policy loss** | Softmax over legal candidates, against every node of the head's type: non-Pass priority top-1 .452 → .864, priority KL .190 → .052, target KL .074 → .063. Masking only at test time does not help (.432 → .440). In play at d256, two independent pairs, 600 games per test: 76.5% against 71.2% against the heuristic search, 54.0% head-to-head. At d128 the two are level (75.0%, 75.3%). On last-chance land drops (56 models) legal-only policies pick the land in 60-87% of Burn states and 94-99% of Faeries states, all-node policies in 28-61% and 69-88%; seeds agree on this to within a few points. Needs names masked (§6.2). | legal-only |
 | Auxiliary legality head | Priority and target within ±.01; no gain in play. | rejected |
 | **Value from the player tokens** | Against a CLS read-out: .034 / .032 against .037 / .033 with up-up, .032 / .031 against .034 / .033 with down-down. When the decision flag is moved to the other player the value negates (correlation .98). | player tokens |
 | Value read from ROOT | No change from CLS (.036 / .033). | n/a |
@@ -742,7 +762,7 @@ then legal-only seeds 0 / 1.
 | **The cache works on the canonical encoder** | CPU, full search pipeline, 8 games: 3.60 ms against 6.19 ms of forward time per state (1.72×), +23% search simulations per second. Only 6.8% of 6.7M entity tokens were computed; the rest were read from the cache. |
 | Reuse by node type (tree encoder, recorded games) | 93% of entity tokens had been seen earlier in the same game: abilities 99%, cards 97%, permanents 91%, players 41%, stack objects 36%. |
 | Large batches (T4, tree encoder, up-up) | 512 states: 64.8 ms against 135.7 ms (2.1×). Past that the global layers dominate. |
-| The cache needs context-pointing edges emitted by the encoder | The tree encoder's hashes cover a node's contents, so the down-down models on the tree could not be cached at all. This was a reason for the entity encoder. |
+| The cache needs context-pointing edges emitted by the encoder | The tree encoder's hashes cover a node's contents, so the down-down models on the tree could not be cached at all: about 15% slower per evaluation than the cached up-up model at the batch sizes search produces (8-32 states), about 55% slower at batch 1 and 512. This was a reason for the entity encoder. |
 | Small batches are overhead-bound | 11-18 ms at batch 1 on a T4 for every width. |
 
 ### 6.6 Evaluation
@@ -769,8 +789,12 @@ then legal-only seeds 0 / 1.
   option, which is a port defect, not the design.
 - **Most architecture ablations are one deck's first-generation data with one or two seeds.** The exceptions are
   §5.3 (9 decks, another engine) and the parameter-matched comparison of §5.4b (4 generations).
-- **The MLP and the entity transformer were compared with earlier GNNs or on held-out loss only.** Neither has
-  played against the canonical network.
+- **Direction is not isolated under the final recipe.** The large policy gain was measured under the all-node
+  loss; under the legal-only loss there is one same-recipe pair, one seed, and no evidence that down-down by itself
+  wins more games.
+- **The baselines have no clean pair with the final network.** No MLP was ever trained beside a down-down GNN (the
+  matched-parameter comparison used up passes). The entity transformer kept player names and the early recipe, and
+  never played a game.
 - **Width and depth were tuned on ≈1M states.** On 9.8M states of 8 decks, d128 plateaued at value ≈.040 with no
   train / held-out gap, which points at capacity; nothing larger has been trained on the canonical encoder.
 - **Cache benefit under on-policy play is unmeasured.** It was measured under tree search, where consecutive
