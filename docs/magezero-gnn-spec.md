@@ -209,7 +209,7 @@ So the baselines sit below up-up, and down-down sits above it. The only direct r
 
 ### S1. Direction of the local passes, in detail
 
-**How much of that is direction once the loss is legal-only?** Less, and it is not cleanly measured. The
+**How much of the §5.1 gain is direction once the loss is legal-only?** Less, and it is not cleanly measured. The
 legal-only loss (S5) removes the legality problem by itself: an up-up GNN trained with it already reached priority
 KL .052 and top-1 .795 (a smaller training set, names kept), and down-down with the legal-only loss and names kept
 is at .052 / .055 and .800 / .794. The further gains came with later steps of the recipe, none of which has an up-up
@@ -385,7 +385,7 @@ have.
   build entity tokens), then 15 self-attention layers at d256 over [CLS, entities]. 9.04M parameters, matched to
   the d256 GNN's 9.12M. All the capacity is in global attention; nothing is computed along edges.
 
-#### a. Down-down GNN against the entity transformer, matched size and data
+**Down-down GNN against the entity transformer, same data.**
 
 d256 unless noted, ≈1.5M Faeries states, 4 epochs, legal-only loss, held-out mirror test set (first / second
 player). The entity transformer was trained once, with player names in its input.
