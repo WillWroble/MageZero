@@ -173,17 +173,20 @@ class NetGraph(nn.Module):
       decision_row: the IsDecisionPlayer leaf's vocab row (set by train.py); its PLAYER is the own player, whose score
                     the value adds and the opponent's subtracts, so the two perspectives are exact negatives
       local_d_model, local_n_heads, local_d_ff: the embeddings' and local layers' widths (default: the global ones)
-      registers: learned tokens in the global sequence after CLS, read by no head"""
+      registers: learned tokens in the global sequence after CLS, read by no head
+      root_first: ROOT runs first in each local pass instead of last, so what reads ROOT gets it updated in that pass"""
 
     def __init__(self, num_embeddings: int = 0, num_edge_labels: int = 0, d_model: int = D_MODEL,
                  n_heads: int = N_HEADS, d_ff: int = D_FF, dropout: float = DROPOUT, n_passes: int = N_PASSES,
                  global_layers: int = GLOBAL_LAYERS, leaf_dropout: float = 0.0, decision_row: int = -1,
-                 local_d_model: int = None, local_n_heads: int = None, local_d_ff: int = None, registers: int = 0):
+                 local_d_model: int = None, local_n_heads: int = None, local_d_ff: int = None, registers: int = 0,
+                 root_first: bool = False):
         super().__init__()
         ld, lh, lff = local_d_model or d_model, local_n_heads or n_heads, local_d_ff or d_ff
         self.arch = dict(d_model=d_model, n_heads=n_heads, d_ff=d_ff, dropout=dropout, n_passes=n_passes,
                          global_layers=global_layers, leaf_dropout=leaf_dropout, decision_row=decision_row,
-                         local_d_model=ld, local_n_heads=lh, local_d_ff=lff, registers=registers)
+                         local_d_model=ld, local_n_heads=lh, local_d_ff=lff, registers=registers,
+                         root_first=root_first)
         self.embedding = nn.Embedding(num_embeddings, ld)                         # leaves
         self.edge_embedding = nn.Embedding(num_edge_labels + 1, ld, padding_idx=0)  # row 0: unknown label
         self.type_embedding = nn.Embedding(len(NodeType), ld)
@@ -247,7 +250,7 @@ class NetGraph(nn.Module):
         if cached is not None:
             slot, compute = (t.to(g.node_type.device) for t in cached)
         stages = []
-        for t in STAGES:
+        for t in ((NodeType.ROOT,) + STAGES[:-1] if self.arch["root_first"] else STAGES):
             run = g.node_type == t
             if cached is not None:
                 fill = (run & ~compute).nonzero().squeeze(1)
