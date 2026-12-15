@@ -26,8 +26,12 @@ option -> the decision source (CandidateChoice; -> ROOT when the state has no De
 OptionPile cards, whose ROOT edges go, or else the decision's candidates (StopChoosing included when it is one); in a
 block assignment also every other attacking creature, as XMage offers them all and the search prunes illegal blocks.
 root_edge (--root-edge): each permanent reads ROOT (ROOT -> permanent, label Root), unless it already does.
+player_root (--player-root): each player reads ROOT (ROOT -> player, label Root).
+no_block_choice (--no-block-choice): with candidate_choice, a block assignment's attackers don't read the blocker
+(no CandidateChoice edges to them; StopChoosing keeps its own).
 
-  PYTHONPATH=. python util/convert_tree.py OLD_DIR NEW_DIR [--two-way] [--owns] [--blocked] [--candidate-choice] [--root-edge]   (every .h5/.hdf5 under OLD_DIR, same relative paths)"""
+  PYTHONPATH=. python util/convert_tree.py OLD_DIR NEW_DIR [--two-way] [--owns] [--blocked] [--candidate-choice] [--root-edge] [--player-root]
+  [--no-block-choice]   (every .h5/.hdf5 under OLD_DIR, same relative paths)"""
 import sys
 from pathlib import Path
 
@@ -53,7 +57,7 @@ def kinds(ids):
 
 
 def convert(s: dict, two_way: bool = False, owns: bool = False, blocked: bool = False, candidate_choice: bool = False,
-            root_edge: bool = False) -> dict:
+            root_edge: bool = False, player_root: bool = False, no_block_choice: bool = False) -> dict:
     """One shard's arrays (KEYS and /game_offsets) in the old layout -> the same keys in the entity layout."""
     ids, values = s["/indices"].astype(np.int64), s["/values"].astype(np.int64)
     N = len(s["/row"])
@@ -219,16 +223,23 @@ def convert(s: dict, two_way: bool = False, owns: bool = False, blocked: bool = 
         has_pile[node_state[child[pile]]] = True
         edge(source[node_state[child[pile]]], child[pile], "CandidateChoice")
         keep &= ~pile
+        assign = block_assignments()
         m = (s["/row"][cand_state, 3] == 3) & ~has_pile[cand_state]
+        if no_block_choice:
+            m &= ~(assign[cand_state] & attacking[cand])
         edge(source[cand_state[m]], cand[m], "CandidateChoice")
         # a block assignment's options are every attacking creature, as XMage lists them; the recorded candidates
         # hold only those the search kept (an attacker this blocker can't block is pruned)
-        att = np.flatnonzero(attacking & block_assignments()[node_state])
-        edge(source[node_state[att]], att, "CandidateChoice")
+        if not no_block_choice:
+            att = np.flatnonzero(attacking & assign[node_state])
+            edge(source[node_state[att]], att, "CandidateChoice")
 
     if root_edge:  # added last, so a permanent that already reads ROOT (CandidateChoice) keeps that edge
         perm = np.flatnonzero(kind == "PERMANENT")
         edge(root_of[node_state[perm]], perm, "Root")
+
+    if player_root:
+        edge(root_of[node_state[players]], players, "Root")
 
     c = np.concatenate([child[keep]] + [a[0] for a in add])
     p = np.concatenate([parent[keep]] + [a[1] for a in add])
