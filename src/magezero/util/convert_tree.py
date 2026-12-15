@@ -25,8 +25,9 @@ candidate_choice (--candidate-choice): as XMage graph-encoder-flat 9a2bcee5 enco
 option -> the decision source (CandidateChoice; -> ROOT when the state has no DecisionSource edge). The options are the
 OptionPile cards, whose ROOT edges go, or else the decision's candidates (StopChoosing included when it is one); in a
 block assignment also every other attacking creature, as XMage offers them all and the search prunes illegal blocks.
+root_edge (--root-edge): each permanent reads ROOT (ROOT -> permanent, label Root), unless it already does.
 
-  PYTHONPATH=. python util/convert_tree.py OLD_DIR NEW_DIR [--two-way] [--owns] [--blocked] [--candidate-choice]   (every .h5/.hdf5 under OLD_DIR, same relative paths)"""
+  PYTHONPATH=. python util/convert_tree.py OLD_DIR NEW_DIR [--two-way] [--owns] [--blocked] [--candidate-choice] [--root-edge]   (every .h5/.hdf5 under OLD_DIR, same relative paths)"""
 import sys
 from pathlib import Path
 
@@ -51,7 +52,8 @@ def kinds(ids):
     return out
 
 
-def convert(s: dict, two_way: bool = False, owns: bool = False, blocked: bool = False, candidate_choice: bool = False) -> dict:
+def convert(s: dict, two_way: bool = False, owns: bool = False, blocked: bool = False, candidate_choice: bool = False,
+            root_edge: bool = False) -> dict:
     """One shard's arrays (KEYS and /game_offsets) in the old layout -> the same keys in the entity layout."""
     ids, values = s["/indices"].astype(np.int64), s["/values"].astype(np.int64)
     N = len(s["/row"])
@@ -223,6 +225,10 @@ def convert(s: dict, two_way: bool = False, owns: bool = False, blocked: bool = 
         # hold only those the search kept (an attacker this blocker can't block is pruned)
         att = np.flatnonzero(attacking & block_assignments()[node_state])
         edge(source[node_state[att]], att, "CandidateChoice")
+
+    if root_edge:  # added last, so a permanent that already reads ROOT (CandidateChoice) keeps that edge
+        perm = np.flatnonzero(kind == "PERMANENT")
+        edge(root_of[node_state[perm]], perm, "Root")
 
     c = np.concatenate([child[keep]] + [a[0] for a in add])
     p = np.concatenate([parent[keep]] + [a[1] for a in add])
