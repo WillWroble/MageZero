@@ -86,7 +86,7 @@ def prepare_vocab(out: str, use_checkpoint: bool, ds: H5Graphs, arch: dict, chec
     vocab.extend(kept_leaves)
     edge_vocab.extend(kept_labels)
     # rows the appended ids would have started from in any run
-    d_model = model.arch["d_model"]
+    d_model = model.arch["local_d_model"]
     model.resize_embedding(len(vocab), EMBED_STD * initial_rows(vocab.ids[prev_rows:], d_model))
     model.resize_embedding(len(edge_vocab) + 1, EMBED_STD * initial_rows(edge_vocab.ids[prev_labels:], d_model),
                            "edge_embedding")

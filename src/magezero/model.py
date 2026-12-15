@@ -15,8 +15,9 @@ MageZero graph network for AlphaZero style MCTS. Input: StateEncoder's entity gr
 (an ability to its source, a card to its owner, a permanent to its controller, a stack object to its targets, ...).
   embeddings: typed node = type embedding; leaf = leaf vocab row + numeric value * one learned vector
   local layers: 2 passes (separate weights), each one LocalLayer per type, run in STAGES order; every node attends over
-      [itself, its children + edge label embedding], i.e. its leaves and the entities it refers to
-  global layers: 2-layer TransformerEncoder over [CLS, the state's internal nodes]
+      [itself, its children + edge label embedding], i.e. its leaves and the entities it refers to.
+      Embeddings and local layers are local_d_model wide; a linear map takes the nodes to d_model if it differs
+  global layers: 2-layer TransformerEncoder over [CLS, registers, the state's internal nodes]
       ├── MLP(d -> 256 -> 1)  per node      priority       (read at ABILITY nodes)
       ├── MLP(d -> 256 -> 1)  per node      target         (read at any internal node)
       ├── MLP(d -> 256 -> 2)  CLS           choose_use     (false, true)
@@ -170,27 +171,34 @@ class NetGraph(nn.Module):
       leaf_dropout: in training, each leaf token (with its edges) is dropped with this probability, except the
                     IsDecisionPlayer leaf (decision_row), so no single feature can carry the value
       decision_row: the IsDecisionPlayer leaf's vocab row (set by train.py); its PLAYER is the own player, whose score
-                    the value adds and the opponent's subtracts, so the two perspectives are exact negatives"""
+                    the value adds and the opponent's subtracts, so the two perspectives are exact negatives
+      local_d_model, local_n_heads, local_d_ff: the embeddings' and local layers' widths (default: the global ones)
+      registers: learned tokens in the global sequence after CLS, read by no head"""
 
     def __init__(self, num_embeddings: int = 0, num_edge_labels: int = 0, d_model: int = D_MODEL,
                  n_heads: int = N_HEADS, d_ff: int = D_FF, dropout: float = DROPOUT, n_passes: int = N_PASSES,
-                 global_layers: int = GLOBAL_LAYERS, leaf_dropout: float = 0.0, decision_row: int = -1):
+                 global_layers: int = GLOBAL_LAYERS, leaf_dropout: float = 0.0, decision_row: int = -1,
+                 local_d_model: int = None, local_n_heads: int = None, local_d_ff: int = None, registers: int = 0):
         super().__init__()
+        ld, lh, lff = local_d_model or d_model, local_n_heads or n_heads, local_d_ff or d_ff
         self.arch = dict(d_model=d_model, n_heads=n_heads, d_ff=d_ff, dropout=dropout, n_passes=n_passes,
-                         global_layers=global_layers, leaf_dropout=leaf_dropout, decision_row=decision_row)
-        self.embedding = nn.Embedding(num_embeddings, d_model)                         # leaves
-        self.edge_embedding = nn.Embedding(num_edge_labels + 1, d_model, padding_idx=0)  # row 0: unknown label
-        self.type_embedding = nn.Embedding(len(NodeType), d_model)
-        self.value_vector = nn.Parameter(EMBED_STD * torch.randn(d_model))
+                         global_layers=global_layers, leaf_dropout=leaf_dropout, decision_row=decision_row,
+                         local_d_model=ld, local_n_heads=lh, local_d_ff=lff, registers=registers)
+        self.embedding = nn.Embedding(num_embeddings, ld)                         # leaves
+        self.edge_embedding = nn.Embedding(num_edge_labels + 1, ld, padding_idx=0)  # row 0: unknown label
+        self.type_embedding = nn.Embedding(len(NodeType), ld)
+        self.value_vector = nn.Parameter(EMBED_STD * torch.randn(ld))
         with torch.no_grad():
             for table in (self.embedding, self.edge_embedding, self.type_embedding):
                 table.weight.mul_(EMBED_STD)
 
         self.local_layers = nn.ModuleList(
-            nn.ModuleDict({t.name: LocalLayer(d_model, n_heads, d_ff, dropout) for t in STAGES})
+            nn.ModuleDict({t.name: LocalLayer(ld, lh, lff, dropout) for t in STAGES})
             for _ in range(n_passes))
+        self.project = nn.Linear(ld, d_model) if ld != d_model else nn.Identity()
 
         self.cls = nn.Parameter(torch.randn(d_model))
+        self.registers = nn.Parameter(torch.randn(registers, d_model)) if registers else None  # old checkpoints have none
         global_layer = nn.TransformerEncoderLayer(d_model, n_heads, d_ff, dropout, activation="gelu",
                                                   batch_first=True, norm_first=True)
         self.global_layers = nn.TransformerEncoder(global_layer, global_layers, norm=nn.LayerNorm(d_model),
@@ -250,12 +258,13 @@ class NetGraph(nn.Module):
                 stage = (t.name, nodes, child[edges], label[edges], torch.searchsorted(nodes, parent[edges]))
                 stages.append(stage if cached is None else stage + (slot[nodes], fill, slot[fill]))
 
-        # global tokens: [CLS, internal nodes] per state
+        # global tokens: [CLS, registers, internal nodes] per state
         internal = (g.node_type != NodeType.LEAF).nonzero().squeeze(1)
         gi = graph_index(g.node_offsets)[internal]
         counts = torch.bincount(gi, minlength=B)
-        pos = torch.arange(len(internal), device=gi.device) - (counts.cumsum(0) - counts)[gi] + 1
-        return Plan(leaves, stages, internal, gi, pos, counts, int(counts.max()) + 1)
+        first = 1 + self.arch["registers"]
+        pos = torch.arange(len(internal), device=gi.device) - (counts.cumsum(0) - counts)[gi] + first
+        return Plan(leaves, stages, internal, gi, pos, counts, int(counts.max()) + first)
 
     def forward(self, g: Graphs, plan: "Plan" = None, cache: torch.Tensor = None):
         """Returns per-node priority and target scores [N] (-inf at leaves), choose_use logits
@@ -283,12 +292,16 @@ class NetGraph(nn.Module):
                 if cache is not None and len(fill[1]):
                     h = h.index_copy_(0, fill[1], cache[p][fill[2]]) if inplace else h.index_copy(0, fill[1], cache[p][fill[2]])
 
-        # global layers: self-attention over [CLS, internal nodes], one padded sequence per state
+        # global layers: self-attention over [CLS, registers, internal nodes], one padded sequence per state
         internal, gi, pos = plan.internal, plan.gi, plan.pos
-        x = h.new_zeros(B, plan.width, h.shape[1])
+        first = 1 + self.arch["registers"]
+        z = self.project(h[internal])
+        x = z.new_zeros(B, plan.width, z.shape[1])
         x[:, 0] = self.cls
-        x[gi, pos] = h[internal]
-        pad = torch.arange(plan.width, device=h.device) > plan.counts.unsqueeze(1)
+        if self.registers is not None:
+            x[:, 1:first] = self.registers
+        x[gi, pos] = z
+        pad = torch.arange(plan.width, device=h.device) >= (plan.counts + first).unsqueeze(1)
         x = self.global_layers(x, src_key_padding_mask=pad)
         cls, z = x[:, 0], x[gi, pos]
 
