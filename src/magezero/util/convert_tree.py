@@ -27,11 +27,12 @@ OptionPile cards, whose ROOT edges go, or else the decision's candidates (StopCh
 block assignment also every other attacking creature, as XMage offers them all and the search prunes illegal blocks.
 root_edge (--root-edge): each permanent reads ROOT (ROOT -> permanent, label Root), unless it already does.
 player_root (--player-root): each player reads ROOT (ROOT -> player, label Root).
+stop_root (--stop-root): the StopChoosing card reads ROOT (ROOT -> StopChoosing, label Root), unless it already does.
 no_block_choice (--no-block-choice): with candidate_choice, a block assignment's attackers don't read the blocker
 (no CandidateChoice edges to them; StopChoosing keeps its own).
 
   PYTHONPATH=. python util/convert_tree.py OLD_DIR NEW_DIR [--two-way] [--owns] [--blocked] [--candidate-choice] [--root-edge] [--player-root]
-  [--no-block-choice]   (every .h5/.hdf5 under OLD_DIR, same relative paths)"""
+  [--stop-root] [--no-block-choice]   (every .h5/.hdf5 under OLD_DIR, same relative paths)"""
 import sys
 from pathlib import Path
 
@@ -57,7 +58,8 @@ def kinds(ids):
 
 
 def convert(s: dict, two_way: bool = False, owns: bool = False, blocked: bool = False, candidate_choice: bool = False,
-            root_edge: bool = False, player_root: bool = False, no_block_choice: bool = False) -> dict:
+            root_edge: bool = False, player_root: bool = False, stop_root: bool = False,
+            no_block_choice: bool = False) -> dict:
     """One shard's arrays (KEYS and /game_offsets) in the old layout -> the same keys in the entity layout."""
     ids, values = s["/indices"].astype(np.int64), s["/values"].astype(np.int64)
     N = len(s["/row"])
@@ -240,6 +242,10 @@ def convert(s: dict, two_way: bool = False, owns: bool = False, blocked: bool = 
 
     if player_root:
         edge(root_of[node_state[players]], players, "Root")
+
+    if stop_root:
+        stop = parent[named & (ids[child] == F("StopChoosing"))]
+        edge(root_of[node_state[stop]], stop, "Root")
 
     c = np.concatenate([child[keep]] + [a[0] for a in add])
     p = np.concatenate([parent[keep]] + [a[1] for a in add])
