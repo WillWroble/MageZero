@@ -9,7 +9,7 @@ mtg-kernel, where it beat that engine's own network by 9-13 points under the sam
 
 | | canonical implementation |
 |---|---|
-| Encoder | `WillWroble/mage`, branch `graph-encoder-flat`, `9a2bcee5`: `Mage.Server.Plugins/Mage.Player.AI/src/main/java/mage/player/ai/encoder/StateEncoder.java`, `FeatureGraph.java` |
+| Encoder | `WillWroble/mage`, branch `graph-encoder-flat`, `bd920eb4`: `Mage.Server.Plugins/Mage.Player.AI/src/main/java/mage/player/ai/encoder/StateEncoder.java`, `FeatureGraph.java` |
 | Network, training, loop | `WillWroble/MageZero`, branch `graph-encoder-flat-e2e`, `9a3065f`: `src/magezero/model.py`, `dataset.py`, `train.py`, `cache.py`, `runner.py`, `configs/run-entity.yml` |
 
 ---
@@ -35,6 +35,8 @@ heads            priority (per ABILITY node), target (per entity), yes/no (CLS),
 4. **Value from the two player tokens**, antisymmetric by construction. Players are not named.
 5. **Hashed, shared leaves.** No feature table in the encoder; small-variance embedding init.
 6. **Cacheable.** An entity's local output depends only on what it points at, so it is cached by subgraph hash.
+   For this reason candidates have no edge to the object making the choice: such an edge would change every
+   attacker's cache key at each blocker of a combat (and it hurt block decisions, S2).
 
 ---
 
@@ -53,14 +55,15 @@ heads            priority (per ABILITY node), target (per entity), yes/no (CLS),
 
 | node | leaves | edges out (label → target) |
 |---|---|---|
-| ROOT | step, `TurnNumber`, decision type, decision text, `StackSize` | `DecisionSource` → object asking for the choice; `ChoicePile`, `KeyChoicePile`, `AmountPile`, `TriggerOrderOptionPile` → option nodes |
+| ROOT | step, `TurnNumber`, decision type, decision text, `StackSize` | `OptionPile` → revealed cards offered as options; `ChoicePile`, `KeyChoicePile`, `AmountPile`, `TriggerOrderOptionPile` → option nodes |
 | PLAYER | `IsDecisionPlayer`, `IsActivePlayer`, `LifeTotal`, `HandSize`, `LibrarySize`, `GraveyardSize`, `BattlefieldSize`, `CanPlayLand`, mana pool, counters, per-turn counts | `TARGET@k` → picks so far in the current multi-pick decision; `attachment` |
-| CARD | name, types, subtypes, colors, mana cost, `ManaValue`, counters, zone | `owner` → player; `CandidateChoice` → decision source |
-| PERMANENT | as CARD, plus `Tapped`, `SummoningSick`, `CanAttack`, `CanBlock`, `Attacking`, `PassedInCombat`, `Damage`, `Power`, `Toughness`, status flags | `controller` / `owner` → player; `blocked` → attacker; `defender`; `attachment`, `imprinted`, `paired`, `ExileSource`; `CandidateChoice` |
+| CARD | name, types, subtypes, colors, mana cost, `ManaValue`, counters, zone | `owner` → player; `DecisionSource` → ROOT if it is the object making the choice |
+| PERMANENT | as CARD, plus `Tapped`, `SummoningSick`, `CanAttack`, `CanBlock`, `Attacking`, `PassedInCombat`, `Damage`, `Power`, `Toughness`, status flags | `controller` / `owner` → player; `defender` and `blocker` (an attacker → its defender and its declared blockers); `attachment`, `imprinted`, `paired`, `ExileSource`; `DecisionSource` → ROOT if it is the object making the choice |
 | STACK_OBJECT | rules text, `Depth`, `Kicks`, `XValue`, cost tags, chosen modes | `controller` → player; `CardSource` → card; `TARGET@i` → targets |
 | ABILITY | rules text, costs, effect text per mode, `ManaAbility`, `CanActivate`, trigger event, limits | `source` → its card, permanent or player |
 
-Option-only nodes: `PassAbility` (ABILITY), `StopChoosing` (CARD), one ABILITY node per choice string or amount.
+Option-only nodes: `PassAbility` (ABILITY, no edges), `StopChoosing` (CARD, `owner` → the deciding player), one ABILITY
+node per choice string or amount.
 
 ### 2.3 Decisions
 
@@ -73,7 +76,8 @@ Option-only nodes: `PassAbility` (ABILITY), `StopChoosing` (CARD), one ABILITY n
 
 - One pick per state. Multi-part decisions are sequences; forced picks produce no state.
 - Combat is one creature at a time: each attacker picks a defender, each blocker picks an attacker.
-- Each candidate of a target decision has a `CandidateChoice` edge to the decision source; ROOT has `DecisionSource`.
+- Candidates have no edge to the decision source. The decision source reads ROOT (`DecisionSource`), and
+  `StopChoosing` reads the deciding player (`owner`).
 - Hidden information: the opponent's hand is not encoded (`HandSize` is).
 
 ---
@@ -94,6 +98,7 @@ Option-only nodes: `PassAbility` (ABILITY), `StopChoosing` (CARD), one ABILITY n
 | leaf dropout | each leaf dropped in training with p = 0.05 (0.1-0.2 at ≈1M states), except `IsDecisionPlayer` |
 | parameters | 1.99M + 128 per vocabulary row; 2.14M with the 8-deck vocabulary |
 | cache | local outputs keyed by the encoder's 64-bit subgraph hash (`cache.py`); global layers always run |
+| options (`graph-encoder-flat`) | `root_first` (ROOT first in each pass), `interleave` (local, global, local, global), `registers`, `local_d_model` / `local_n_heads` / `local_d_ff`; all off in the canonical network. Results: S2 |
 
 ---
 
@@ -327,7 +332,7 @@ Two changes were tried on the converted data, then the encoder was changed and t
 - The reverse target edge changed nothing measurable (±.001 on every stack metric). Two global layers already
   connect a spell and its target.
 
-The canonical encoder (`9a2bcee5`) keeps what helped and restores what was removed: `blocked` from blocker to
+The next encoder (`9a2bcee5`, since replaced: see below) kept what helped and restored what was removed: `blocked` from blocker to
 attacker, `CandidateChoice` from every candidate of every target decision to the object making the choice, and
 `DecisionSource` kept on ROOT. It has no reverse target or ownership edges. Tested in the self-play loop against
 the same loop on the full tree (run 1), same decks, matchups, seed and settings, generation 0 (768 games of the
@@ -355,6 +360,39 @@ same-state comparison. It is one model, the first of the loop, on 120K states; t
 ±.004 between epochs. The new encoder also records decisions the old one could not (choices, amounts, trigger
 orders), 6.5% more states. Which of the three combat edges matters most was not isolated; keeping `DecisionSource`
 on ROOT is the leading explanation.
+
+**Revisited on matched data (Dec 15): the candidate edges were the problem.** The comparison above was on
+different games. Converting the same P2-1 games to each encoding and training the same recipe (d128, leaf dropout
+0.05, 6 epochs, seed 0) showed `9a2bcee5` behind the full tree on blocks, and found an encoding that beats it.
+Block decisions were split in two: *block or not* (the model's top pick is StopChoosing exactly when the search's
+is) and *which attacker* (the top attacker, scored where the search blocks and at least two attackers are offered).
+
+| encoding (gen0 / gen0-test) | block value | block target KL | block or not | which attacker | attack target KL | total |
+|---|---|---|---|---|---|---|
+| full tree | .0379 / .0325 | .1186 / .1064 | .820 / .795 | .729 / .724 | .0447 / .0300 | .201 / .166 |
+| `9a2bcee5` (`CandidateChoice`, `blocked`) | .0420 / .0331 | .1391 / .1179 | .803 / .783 | .675 / .684 | .0448 / .0281 | .203 / .164 |
+| **`bd920eb4`** (no candidate edges, `blocker`, source → ROOT, StopChoosing → decider)¹ | .0419 / .0342 | .1179 / .0992 | .823 / .801 | .731 / .731 | .0443 / .0279 | .203 / .162 |
+| `bd920eb4` + players read ROOT and the creatures attacking them² | **.0382 / .0323** | **.1136 / .0972** | **.825 / .812** | **.736 / .733** | .0431 / .0280 | **.196 / .158** |
+
+¹ converted from the tree data, StopChoosing's edge labelled `Decider` rather than `owner`; trained with `root_first`; ² `convert_tree --player-root --attacked-by`, not in the XMage encoder.
+
+- The gap of `9a2bcee5` was in *which attacker*, 4-6 points, not in *block or not*. Removing the candidate edges
+  closed it.
+- Block value follows what the PLAYER tokens read, since the value head reads them: in the tree, the defending
+  player read ROOT and every attacker. Giving players those two inputs matched the tree's block value and made
+  every head better than the tree.
+- Did not help (on `9a2bcee5`, block target and both block metrics within ±.01): 3 global registers, local layers
+  at 256 wide (3.3× the parameters, also at 12 epochs), a `Root` edge from every permanent to ROOT (also with ROOT
+  first in the pass order), players reading ROOT alone, StopChoosing reading ROOT, removing only the block
+  assignment's `CandidateChoice` edges. A `Root` edge on permanents also hurt `bd920eb4` (block target .1236 /
+  .1104, attack .0454 / .0318).
+- Interleaving local and global layers on `bd920eb4`: total .200 / .161 and block value .0401 / .0319 better, block
+  target .1183 / .1041 worse. Mixed.
+
+One seed per row, one deck pair. Data: the P2-1 games converted with `util/convert_tree.py`; runs
+`v4-p21-old-ld05-s0`, `entity-p21-native2-ld05-s0`, `entity-p21-native-6f7f-noroot-first-s0`,
+`entity-p21-native-6f7f-player-first-s0` on the RunPod volume; block split by `blockacc.py` (this session's
+scratch script, not in the repo).
 
 ### S3. mtg-kernel, in detail
 
@@ -520,19 +558,18 @@ The opponent attacks with a 2/2; the decision is which attacker our untapped cre
 
 ```
 ROOT          {DECLARE_BLOCKERS, TurnNumber 6, CHOOSE_TARGET, <decision text>, StackSize 0}
-                --DecisionSource--> our Squire
 
 PLAYER us     {IsDecisionPlayer, LifeTotal 14, HandSize 3, LibrarySize 41, ...}
 PLAYER them   {IsActivePlayer, LifeTotal 20, HandSize 2, ...}
 
 PERMANENT our Squire   {name, Creature, Power 1, Toughness 2, CanBlock, BATTLEFIELD, ...}
                 --controller--> PLAYER us
+                --DecisionSource--> ROOT               (it is the object making this choice)
 PERMANENT their Bear   {name, Creature, Power 2, Toughness 2, Attacking, Tapped, ...}
                 --controller--> PLAYER them
                 --defender--> PLAYER us
-                --CandidateChoice--> our Squire        (it is an option of this decision)
 CARD StopChoosing      {name}
-                --CandidateChoice--> our Squire
+                --owner--> PLAYER us
 
 ABILITY ...   one per ability of every permanent and card
                 --source--> its permanent or card
@@ -543,7 +580,7 @@ candidates:   [their Bear, StopChoosing], scored by the target head
 ```
 
 Braces hold leaves. Every arrow is an edge from the node that reads to the node that is read. If we block, the
-next state has `our Squire --blocked--> their Bear`.
+next state has `their Bear --blocker--> our Squire`.
 
 Notes for a port:
 
@@ -552,8 +589,8 @@ Notes for a port:
   the priority head's candidates, and the main carrier of what a card does (their leaves are rules text).
 - **Text is a feature.** Effect text, cost text and decision text are hashed whole, with object ids stripped. Two
   cards with the same ability text share that leaf.
-- **Special option nodes** have a name leaf and nothing else: `PassAbility` (ABILITY) and `StopChoosing` (CARD,
-  "finish choosing targets"). A choice among strings (a color, a mode) is one ABILITY node per option
+- **Special option nodes** have a name leaf: `PassAbility` (ABILITY, no edges) and `StopChoosing` (CARD, "finish
+  choosing targets", `owner` → the deciding player). A choice among strings (a color, a mode) is one ABILITY node per option
   (`<option>Name` plus a `Choice` or `KeyChoice` leaf); a choice of amount is one ABILITY node per value
   (`Amount@i`, with an `AmountChoice` leaf); triggers waiting to be ordered are ABILITY nodes with their usual
   leaves and `source` edge.
@@ -591,7 +628,7 @@ sees the types before it already updated in this pass, the others as the previou
 entity after the entities it usually reads. All nodes of one type update at once.
 
 What two passes buy: after pass 1 an ability has read its card, and the card has read its player; in pass 2 the
-ability reads a card that already knows whose it is, where it is, and (for a candidate) who is choosing it.
+ability reads a card that already knows whose it is and where it is.
 
 **What the network needs from the trainer.**
 
@@ -610,7 +647,9 @@ ability reads a card that already knows whose it is, where it is, and (for a can
 - **The canonical encoder and network have one in-loop data point** (model 0, S2). The run
   (`pauper-e2e-entity-2`) was still going when this was written, and no games have been played between
   old-encoder and new-encoder models.
-- **Block assignment is still the hardest decision** (target KL .14, value .064 at model 0).
+- **Block assignment is still the hardest decision** (target KL .14, value .064 at model 0). The players' extra
+  inputs that fixed block value on converted data (S2) are not in the XMage encoder, and nothing has been played
+  with `bd920eb4`.
 - **Trigger ordering** is one pick at a time in the canonical encoder. The kernel port lists every order as an
   option, which is a port defect, not the design.
 - **Most architecture ablations are one deck's first-generation data with one or two seeds.** The exceptions are
@@ -635,14 +674,14 @@ ability reads a card that already knows whose it is, where it is, and (for a can
 | P1 | the first model trained on 8 Pauper decks; v4's architecture |
 | the final recipe, "the pick", P2-1 | tree encoder, d128, two down passes, player-token value, legal-only loss, no names, scalar values, init 0.02, leaf dropout 0.2, cosine 1e-4 → 1e-5, 12 epochs |
 | entity layout | P2-1's network with containment cut (§5.2); what mtg-kernel ran |
-| canonical | §2 and §3: the entity layout emitted by the encoder itself, with the combat edges of S2 |
+| canonical | §2 and §3: the entity layout emitted by the encoder itself (`bd920eb4`) |
 | net-8, A48, g115, Basilisk 1-2 | mtg-kernel's reference network and released checkpoints |
 | run 1 | the first end-to-end self-play run, on the tree encoder with P2-1's network |
 
 | section | where the numbers are |
 |---|---|
 | §5.1, §5.2, S1, S5 | MageZero `results/value-perspective.md`, `results/experiments.md` |
-| S2, cache numbers in S5 | the "Graph encoder architecture review" session of Dec 12-14 2026; run directories `entity-p21-s0`, `entity-p21-2way-s0`, `pauper-e2e-entity-2` on the RunPod volume; `results/entity-graph-smoke.md`, `results/caching.md` |
+| S2, cache numbers in S5 | the "Graph encoder architecture review" session of Dec 12-16 2026; run directories `entity-p21-s0`, `entity-p21-2way-s0`, `pauper-e2e-entity-2` on the RunPod volume; `results/entity-graph-smoke.md`, `results/caching.md` |
 | §5.3, S3 | mtg-kernel branch `claude/laughing-hamilton-fe0nus`: `docs/entities-matched-ppo-findings.md`, `docs/entities-findings.md` |
 | §5.4, S4 | MageZero `results/gnn-vs-mlp-summary.md`, `results/mlp-vs-gnn.md`, `results/gen3-training.md` |
 | warm start, leaf dropout 0.05, heuristic labels in S5 | MageZero `results/gen5-data.md` |
