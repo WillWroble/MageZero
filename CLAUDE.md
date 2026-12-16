@@ -35,7 +35,9 @@ These are run directories; splits are in `runpod/splits/`.
 - **Encoder** (XMage `graph-encoder-flat`): a bag of entities. ROOT, PLAYER, CARD, PERMANENT, STACK_OBJECT and
   ABILITY nodes plus shared LEAF features; no zones (a card's zone is a leaf) and no player names. Each edge runs from
   an entity to what it refers to: ability -> source, card -> owner, permanent -> controller, stack object -> targets
-  and source card, ROOT -> the decision's option piles. Pass and StopChoosing have no edges.
+  and source card, attacker -> defender and its declared blockers, ROOT -> the decision's option piles, the
+  decision source -> ROOT, StopChoosing -> the deciding player (`owner`). Pass has no edges, and candidates have no
+  edge to the decision source (XMage `bd920eb4`).
 - **Architecture** (`NetGraph`, the only options are widths, depths and leaf dropout):
   - widths: `d_model` 128, 4 heads, FF 256, dropout 0;
   - two **up** local passes: each node attends over its leaves and the entities it refers to, one layer per type in
