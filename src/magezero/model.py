@@ -174,19 +174,24 @@ class NetGraph(nn.Module):
                     the value adds and the opponent's subtracts, so the two perspectives are exact negatives
       local_d_model, local_n_heads, local_d_ff: the embeddings' and local layers' widths (default: the global ones)
       registers: learned tokens in the global sequence after CLS, read by no head
-      root_first: ROOT runs first in each local pass instead of last, so what reads ROOT gets it updated in that pass"""
+      root_first: ROOT runs first in each local pass instead of last, so what reads ROOT gets it updated in that pass
+      interleave: local pass, global layer, local pass, global layer, ... (one global layer per pass) instead of all
+                  local passes then all global layers; each local pass reads the internal nodes as the last global layer
+                  left them. Not with the node cache"""
 
     def __init__(self, num_embeddings: int = 0, num_edge_labels: int = 0, d_model: int = D_MODEL,
                  n_heads: int = N_HEADS, d_ff: int = D_FF, dropout: float = DROPOUT, n_passes: int = N_PASSES,
                  global_layers: int = GLOBAL_LAYERS, leaf_dropout: float = 0.0, decision_row: int = -1,
                  local_d_model: int = None, local_n_heads: int = None, local_d_ff: int = None, registers: int = 0,
-                 root_first: bool = False):
+                 root_first: bool = False, interleave: bool = False):
         super().__init__()
         ld, lh, lff = local_d_model or d_model, local_n_heads or n_heads, local_d_ff or d_ff
         self.arch = dict(d_model=d_model, n_heads=n_heads, d_ff=d_ff, dropout=dropout, n_passes=n_passes,
                          global_layers=global_layers, leaf_dropout=leaf_dropout, decision_row=decision_row,
                          local_d_model=ld, local_n_heads=lh, local_d_ff=lff, registers=registers,
-                         root_first=root_first)
+                         root_first=root_first, interleave=interleave)
+        if interleave and (global_layers != n_passes or ld != d_model):
+            raise ValueError("interleave needs one global layer per local pass, and local layers as wide as the global ones")
         self.embedding = nn.Embedding(num_embeddings, ld)                         # leaves
         self.edge_embedding = nn.Embedding(num_edge_labels + 1, ld, padding_idx=0)  # row 0: unknown label
         self.type_embedding = nn.Embedding(len(NodeType), ld)
@@ -269,6 +274,20 @@ class NetGraph(nn.Module):
         pos = torch.arange(len(internal), device=gi.device) - (counts.cumsum(0) - counts)[gi] + first
         return Plan(leaves, stages, internal, gi, pos, counts, int(counts.max()) + first)
 
+    def global_sequence(self, h, plan, B, x=None):
+        """[CLS, registers, internal nodes] per state, padded to plan.width: CLS and the registers from x if given."""
+        first = 1 + self.arch["registers"]
+        z = self.project(h[plan.internal])
+        if x is None:
+            x = z.new_zeros(B, plan.width, z.shape[1])
+            x[:, 0] = self.cls
+            if self.registers is not None:
+                x[:, 1:first] = self.registers
+        else:
+            x = x.clone()
+        x[plan.gi, plan.pos] = z
+        return x
+
     def forward(self, g: Graphs, plan: "Plan" = None, cache: torch.Tensor = None):
         """Returns per-node priority and target scores [N] (-inf at leaves), choose_use logits
         [B, 2] (false, true) and value [B]. `plan`: self.plan(g), built ahead (see plan); computed here if omitted.
@@ -285,6 +304,13 @@ class NetGraph(nn.Module):
         # Cached nodes are read from the cache at their own stage, so later stages see them as if computed.
         # Inference writes rows in place; an out-of-place copy rewrites every node, leaves included, at each stage
         inplace = not torch.is_grad_enabled()
+        internal, gi, pos = plan.internal, plan.gi, plan.pos
+        first = 1 + self.arch["registers"]
+        pad = torch.arange(plan.width, device=h.device) >= (plan.counts + first).unsqueeze(1)
+        interleave = self.arch["interleave"]
+        if interleave and cache is not None:
+            raise ValueError("interleave: local outputs depend on the global layers, so they can't be cached")
+        x = None
         for p, layers in enumerate(self.local_layers):
             for name, nodes, c, lbl, seg, *fill in plan.stages:
                 if len(nodes):
@@ -294,18 +320,15 @@ class NetGraph(nn.Module):
                         cache[p].index_copy_(0, fill[0], out)
                 if cache is not None and len(fill[1]):
                     h = h.index_copy_(0, fill[1], cache[p][fill[2]]) if inplace else h.index_copy(0, fill[1], cache[p][fill[2]])
+            if interleave:  # this pass's global layer; CLS and the registers carry over from the last one
+                x = self.global_layers.layers[p](self.global_sequence(h, plan, B, x), src_key_padding_mask=pad)
+                h = h.index_copy(0, internal, x[gi, pos])
 
         # global layers: self-attention over [CLS, registers, internal nodes], one padded sequence per state
-        internal, gi, pos = plan.internal, plan.gi, plan.pos
-        first = 1 + self.arch["registers"]
-        z = self.project(h[internal])
-        x = z.new_zeros(B, plan.width, z.shape[1])
-        x[:, 0] = self.cls
-        if self.registers is not None:
-            x[:, 1:first] = self.registers
-        x[gi, pos] = z
-        pad = torch.arange(plan.width, device=h.device) >= (plan.counts + first).unsqueeze(1)
-        x = self.global_layers(x, src_key_padding_mask=pad)
+        if interleave:
+            x = self.global_layers.norm(x)
+        else:
+            x = self.global_layers(self.global_sequence(h, plan, B), src_key_padding_mask=pad)
         cls, z = x[:, 0], x[gi, pos]
 
         def per_node(head):
